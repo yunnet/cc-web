@@ -1843,6 +1843,16 @@ class ClaudeCodeWebInterface {
         this.startClaudeSession(this.startDefaultsOptions());
     }
 
+    // The task menu's Hibernate (START-19): stop this task's Claude through
+    // the server's hibernation path, so it sleeps until the next visit
+    // instead of showing a stopped panel. No-op server-side when not running.
+    // Needs the view's own socket: the server only honours the message from
+    // a connection attached to that session.
+    sendHibernate(sessionId) {
+        const view = this.views && this.views.get(sessionId);
+        if (view) this.sendOn(view, { type: 'hibernate' });
+    }
+
     async showSession(sessionId) {
         if (!sessionId) return;
         const previous = this.activeView;
@@ -2038,6 +2048,12 @@ class ClaudeCodeWebInterface {
                     const { options } = this.pendingStart;
                     this.pendingStart = null;
                     this.startClaudeSession(options);
+                } else if (message.hibernatedReason === 'manual') {
+                    // A manually hibernated task truly sleeps (user 2026-11-20):
+                    // no auto-start on refresh — START-06's carve-out. The
+                    // replayed buffer above already carries the [Hibernated]
+                    // line and the tab its moon; switching away and back, or
+                    // typing in the task, wakes it.
                 } else {
                     // Session exists but Claude is not running. 2026-10-28, the
                     // user's ask — no Start prompt on every post-restart click:
@@ -2106,14 +2122,19 @@ class ClaudeCodeWebInterface {
                     this.sessionTabManager.setTabProcessState(hid, 'hibernated');
                 }
                 this.flushTerminalWrites(view);
-                const why = message.reason === 'cap'
-                    ? `too many ${this.getAlias()} instances running at once`
-                    : `idle for ${message.idleMinutes} min`;
+                const manual = message.reason === 'manual';
+                const why = manual
+                    ? 'stopped by you to save memory'
+                    : `${message.reason === 'cap'
+                        ? `too many ${this.getAlias()} instances running at once`
+                        : `idle for ${message.idleMinutes} min`}, so ${this.getAlias()} was stopped to save memory`;
                 ((view && view.terminal) || this.terminal).writeln(
-                    `\r\n\x1b[2m[Hibernated] ${why}, so ${this.getAlias()} was stopped to save memory. The conversation resumes when you switch back to this task.\x1b[0m`);
+                    `\r\n\x1b[2m[Hibernated] ${why}. The conversation resumes when you switch back to this task.\x1b[0m`);
                 // Watching it when it happened (the server only picks unseen
-                // ones, but a window can come back in between): resume now.
-                if (forActive && view && document.visibilityState === 'visible') this.resumeHibernated(view);
+                // ones, but a window can come back in between): resume now —
+                // unless YOU put it to sleep: a manual hibernate truly sleeps
+                // until you come back to the task (user 2026-11-20).
+                if (message.reason !== 'manual' && forActive && view && document.visibilityState === 'visible') this.resumeHibernated(view);
                 break;
             }
 

@@ -1030,6 +1030,10 @@ class SessionTabManager {
             if (this.activeTabId !== sessionId) this.switchToTab(sessionId);
             window.peerThreads.open('task');
         }));
+        // Manual hibernate (START-19): free this task's ~1.3 GB now; the
+        // conversation comes back on the next visit. English like its
+        // neighbours; the server no-ops when Claude is not running.
+        menu.appendChild(addItem('Hibernate', () => this.claudeInterface && this.claudeInterface.sendHibernate(sessionId)));
         // Pin/unpin — leads the task to the front of its group (either sort
         // mode), per-device.
         if (this.sidebar) {

@@ -77,3 +77,61 @@ describe('manual hibernate (server)', function () {
     }
   });
 });
+
+// ── The client half: true sleep (user 2026-11-20 「真睡，回头再叫醒」) ──────
+// A manual hibernate must not be instantly undone by the "resume when
+// visible" branches written for the idle sweep, and a page refresh must not
+// auto-start it back (START-06's carve-out). Source-level, like the tests
+// above: these are wiring facts, not unit-testable logic.
+const fs2 = require('fs');
+const path2 = require('path');
+const APP_SRC = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'public', 'app.js'), 'utf8');
+const SPLITS_SRC = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'public', 'splits.js'), 'utf8');
+const MANAGER_SRC = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'public', 'session-manager.js'), 'utf8');
+const strip = (src) => src.replace(/^\s*\/\/.*$/gm, '');
+
+function caseOf(src, label) {
+  const at = src.indexOf(`case '${label}'`);
+  assert.ok(at > 0, `case '${label}' is gone — this guard is measuring nothing`);
+  const rest = src.slice(at);
+  const next = rest.indexOf("case '", 10);
+  return strip(next === -1 ? rest : rest.slice(0, next));
+}
+
+describe('manual hibernate truly sleeps (user 2026-11-20)', function () {
+  it('the visible-now auto-resume is gated on reason !== manual (main view)', function () {
+    const body = caseOf(APP_SRC, 'claude_hibernated');
+    assert.match(body, /reason !== 'manual'/, 'the gate condition must exist');
+    assert.match(body, /reason !== 'manual'[^;]*&&[^;]*forActive[^;]*&&[^;]*visibilityState[^;]*resumeHibernated/s,
+      'manual must skip the visible auto-resume');
+  });
+
+  it('the visible-now auto-resume is gated on reason !== manual (split pane)', function () {
+    const body = caseOf(SPLITS_SRC, 'claude_hibernated');
+    assert.match(body, /reason !== 'manual'[\s\S]*resumeIfHibernated\(\)/);
+  });
+
+  it('session_joined does not auto-start a manually hibernated task (START-06 carve-out)', function () {
+    const body = caseOf(APP_SRC, 'session_joined');
+    assert.match(body, /hibernatedReason === 'manual'/, 'the carve-out condition must exist');
+    // And it must come before the default-options auto-start.
+    const carve = body.indexOf("hibernatedReason === 'manual'");
+    const auto = body.indexOf('starting with default options');
+    assert.ok(carve > -1 && auto > -1 && carve < auto, 'the carve-out must gate the auto-start');
+  });
+
+  it('the manual terminal line names who stopped it, in both views', function () {
+    assert.match(strip(APP_SRC), /stopped by you to save memory/);
+    assert.match(strip(APP_SRC), /when you switch back to this task/);
+    assert.match(strip(SPLITS_SRC), /stopped by you to save memory/);
+    assert.match(strip(SPLITS_SRC), /when you focus this pane/);
+  });
+
+  it('the task menu offers Hibernate and the app can send it', function () {
+    assert.match(strip(MANAGER_SRC), /addItem\('Hibernate'/);
+    const m = /sendHibernate\s*\([^)]*\)\s*\{/.exec(strip(APP_SRC));
+    assert.ok(m, 'app.sendHibernate is gone — this guard is measuring nothing');
+    const body = strip(APP_SRC).slice(m.index, strip(APP_SRC).indexOf('}', m.index));
+    assert.match(body, /type: 'hibernate'/);
+  });
+});
