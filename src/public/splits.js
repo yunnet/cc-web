@@ -455,6 +455,7 @@ class Split {
             case 'claude_stopped':
                 if (this.sessionId && this.app && this.app.sessionTabManager) {
                     this.app.sessionTabManager.setTabWorking(this.sessionId, false);
+                    this.app.sessionTabManager.setTabProcessState(this.sessionId, 'stopped');
                 }
                 this.terminal.write(`\r\n\x1b[33m${this.alias()} stopped\x1b[0m\r\n`);
                 break;
@@ -465,7 +466,9 @@ class Split {
                 const stm = this.app && this.app.sessionTabManager;
                 if (stm && this.sessionId) {
                     stm.setTabWorking(this.sessionId, false);
+                    // Keep the non-active status; add the mark.
                     stm.updateTabStatus(this.sessionId, 'idle');
+                    stm.setTabProcessState(this.sessionId, 'hibernated');
                 }
                 const why = msg.reason === 'cap'
                     ? `too many ${this.alias()} instances running at once`

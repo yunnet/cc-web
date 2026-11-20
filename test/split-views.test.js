@@ -284,7 +284,7 @@ describe('split panes and the per-tab views', function () {
     });
 
     it('resumes a hibernated session when focused', function () {
-      const { p, written } = pane({ sessionTabManager: { setTabWorking() {}, updateTabStatus() {}, activeSessions: new Map() } });
+      const { p, written } = pane({ sessionTabManager: { setTabWorking() {}, updateTabStatus() {}, setTabProcessState() {}, activeSessions: new Map() } });
       p.isActive = false;
       p.handleMessage({ type: 'claude_hibernated', reason: 'idle', idleMinutes: 30 });
       assert.ok(p.hibernated && /Hibernated/.test(written.join('')));
