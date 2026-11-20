@@ -80,7 +80,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TAB-10 | 标签顺序和当前标签存在浏览器里，刷新后原样恢复 | 手工 | — |
 | TAB-11 | Ctrl/Cmd+T 打开新建标签对话框；Ctrl/Cmd+W 删除当前任务（删除会话，带确认弹窗——2026-10-26 用户要求「删除时，要有确认弹窗」；无任务时拦下不误关浏览器标签） | `key:session-manager.js:t` `key:session-manager.js:w` | — |
 | TAB-12 | Ctrl/Cmd+Tab 切到最近用过的标签，Ctrl/Cmd+Shift+Tab 切到左边一个（循环）；Alt+1…9 按位置跳转 | `key:session-manager.js:Tab` | — |
-| TAB-13 | 标签状态圆点：运行中绿色脉冲，空闲蓝色呼吸，断开或出错红色 | 手工 | — |
+| TAB-13 | 标签状态圆点：统一字号框，运行中绿色脉冲，空闲蓝色呼吸，断开或出错红色，休眠月牙、已停止电源符、未启动空心圆（尺寸与优先级见 TAB-26） | 手工 | — |
 | TAB-14 | 后台标签从运行转为空闲时标为未读（圆点变蓝闪烁、名字蓝色粗体），切过去后清除 | 手工 | — |
 | TAB-15 | Claude 工作时标签圆点变成旋转的半实心小球（后台标签和分屏也生效；减少动效时不转）；停止或退出时立即消失；提示框追加 Claude 的任务主题 | `state:working` `ws-client:splits.js:exit` | `test/claude-title.test.js` |
 | TAB-16 | Claude 在没人看的标签里答完后，圆点变成绿色 ✓ 并闪 3 下：收到 Stop hook 时立即标；没有 Stop 时（旧会话、hook 失效）按标题等 8 秒宽限期再标，宽限期内有新工作、出现权限请求或打开该标签都会取消；Stop 和标题先后到达都只标一次、只通知一次；进程停止或退出不算答完 | `state:done` | `test/claude-title.test.js` |
