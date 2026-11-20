@@ -1385,7 +1385,7 @@ class SpacesSidebar {
         if (dot && tab) {
             const source = tab.querySelector('.tab-status');
             if (source) dot.className = `crumb-dot ${source.className.replace('tab-status', '').trim()}`;
-            ['data-working', 'data-done', 'data-awaiting'].forEach(attr => {
+            ['data-working', 'data-done', 'data-awaiting', 'data-hibernated', 'data-stopped', 'data-fresh'].forEach(attr => {
                 if (tab.hasAttribute(attr)) dot.setAttribute(attr, ''); else dot.removeAttribute(attr);
             });
         }
