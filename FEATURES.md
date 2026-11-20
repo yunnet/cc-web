@@ -185,6 +185,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | START-16 | 同一会话里 Claude 已在运行时再点 Start，返回「Claude is already running」，不会起第二个进程；没加入会话就启动则提示 No session joined | 手工 | — |
 | START-17 | 闲置休眠：Claude 空闲、没人在看（后台标签不算）、没在等权限确认、没在跑命令，超过 1 小时就由服务端停掉以省内存；同时运行的 Claude 超过 6 个时，先停最久没用、且已安静 2 分钟以上的；正在工作的永不停。被停的任务终端里写一行灰色「[已休眠]…」，不弹 Start 面板、不标错误；切回该任务时打印「正在恢复…」并用默认选项自动 `--resume`。阈值可用环境变量 `CCW_HIBERNATE_IDLE_MIN`（0 关闭）、`CCW_MAX_RUNNING_CLAUDE`（0 不限）调整（用户 2026-11-07 定：1 小时、6 个） | `ws-client:app.js:claude_hibernated` `file:src/hibernation.js` | `test/hibernation.test.js` |
 | START-18 | 页面加载后，在浏览器空闲时逐个把其他**正在运行**的会话在后台连上并回放好（按可见终端的尺寸排版、不上报尺寸、不启动 Claude），第一次点开也是立即显示；分屏模式下不做 | 手工 | — |
+| START-19 | 手动休眠：任务右键菜单 Hibernate（英文，与邻居一致）→ 服务端停掉该 Claude（reason manual），终端写一行灰色 [Hibernated] stopped by you…，任务行显月牙；真睡——不因正看着而自动唤醒、刷新后不自动拉起（START-06 对手动休眠例外），切走再切回或敲键即 --resume 恢复 | `ws-server:hibernate` | `test/manual-hibernate.test.js` |
 ## Sessions 面板（会话与对话）
 
 | ID | 功能 | 入口 | 守卫 |
