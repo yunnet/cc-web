@@ -4797,8 +4797,8 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 1.5px;
-    height: 5px;
+    width: 2px;
+    height: 6px;
     transform: translate(-50%, -58%);
     background-color: currentColor;
 }
