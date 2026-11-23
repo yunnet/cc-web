@@ -1061,18 +1061,31 @@ class SpacesSidebar {
             </span>
         `;
 
-        // Chevron / body click: collapse & expand. Not on the name (double
-        // click there renames) and not on the action buttons.
-        head.addEventListener('click', (e) => {
-            if (e.target.closest('.space-action') || e.target.closest('.space-name-input')) return;
-            if (e.target.closest('.space-name')) return;
-            this.toggleCollapsed(id);
-        });
-        head.addEventListener('dblclick', (e) => {
-            if (!space) return;
-            if (!e.target.closest('.space-name')) return;
-            this.renameSpace(space, head);
-        });
+        // Wire the head ONCE (user 2026-11-24: 「空间有时候收缩/展开失效，
+        // 点击没反应」). fillGroupHead reruns on every render — innerHTML swaps
+        // the CHILDREN but never removes the head's own listeners, so every
+        // render added another click/dblclick/contextmenu; an even count
+        // flipped the group twice and read as "nothing happened". dataset
+        // lives on the head itself, so it survives every refill. The wired
+        // handlers resolve the space LIVE — a closure over the first fill's
+        // space object would rename from a stale name after a rename.
+        if (!head.dataset.wired) {
+            head.dataset.wired = '1';
+            head.addEventListener('click', (e) => {
+                if (e.target.closest('.space-action') || e.target.closest('.space-name-input')) return;
+                if (e.target.closest('.space-name')) return;
+                this.toggleCollapsed(id);
+            });
+            head.addEventListener('dblclick', (e) => {
+                if (!space) return;
+                if (!e.target.closest('.space-name')) return;
+                this.renameSpace(this.spaceById(id) || space, head);
+            });
+            head.addEventListener('contextmenu', (e) => {
+                e.preventDefault();
+                this.openSpaceMenu(this.spaceById(id) || space, e.clientX, e.clientY);
+            });
+        }
 
         // The head's one button is ⋯ (user 2026-11-14: New task and Delete moved
         // into it). Right-click opens the same menu; touch has no right button,
@@ -1080,11 +1093,7 @@ class SpacesSidebar {
         head.querySelector('.space-menu')?.addEventListener('click', (e) => {
             e.stopPropagation();
             const r = e.currentTarget.getBoundingClientRect();
-            this.openSpaceMenu(space, Math.min(r.left, window.innerWidth - 240), r.bottom);
-        });
-        head.addEventListener('contextmenu', (e) => {
-            e.preventDefault();
-            this.openSpaceMenu(space, e.clientX, e.clientY);
+            this.openSpaceMenu(this.spaceById(id) || space, Math.min(r.left, window.innerWidth - 240), r.bottom);
         });
     }
 

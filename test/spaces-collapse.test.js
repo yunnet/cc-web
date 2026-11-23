@@ -1,0 +1,88 @@
+const assert = require('assert');
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+// The group head's collapse/expand (user 2026-11-24: 「空间有时候把会话收缩或
+// 展开，有时候会失效，点击没反应」). fillGroupHead refills head.innerHTML on
+// every render (refreshGroupHead) — innerHTML replaces the CHILDREN, never the
+// head's own listeners, and nothing removed them. Each render added ANOTHER
+// click/dblclick/contextmenu listener; an even count flips the group twice and
+// reads as "the click did nothing". The head must be wired exactly once, and
+// the wired handlers must resolve the space LIVE (a once-wired closure over
+// the first fill's space object would rename from a stale name).
+const SPACES = fs.readFileSync(path.join(__dirname, '..', 'src', 'public', 'spaces.js'), 'utf8');
+
+function methodSrc(src, name) {
+  const m = new RegExp(`\\n\\s+(async\\s+)?${name}\\s*\\([^)]*\\)\\s*\\{`).exec(src);
+  assert.ok(m, `${name} is gone — this guard is measuring nothing`);
+  let i = m.index + m[0].length;
+  let depth = 1;
+  while (depth && i < src.length) {
+    const c = src[i++];
+    if (c === '{') depth++;
+    else if (c === '}') depth--;
+  }
+  return src.slice(m.index, i).trim();
+}
+
+function makeHead() {
+  const listeners = [];
+  const head = {
+    innerHTML: '',
+    dataset: {},
+    addEventListener: (type, fn) => listeners.push([type, fn]),
+    querySelector: (sel) => (sel === '.space-menu'
+      ? { addEventListener() {}, getBoundingClientRect: () => ({ left: 0, bottom: 0 }) }
+      : null),
+  };
+  return { head, listeners };
+}
+
+describe('space group head is wired once (user 2026-11-24)', function () {
+  const SPACE = { id: 's1', name: 'n', dir: '/d' };
+  const calls = { toggled: [], menus: [] };
+
+  function sidebar() {
+    return {
+      spaceById: () => SPACE,
+      toggleCollapsed: (id) => calls.toggled.push(id),
+      renameSpace() {},
+      openSpaceMenu: (s, x, y) => calls.menus.push([s && s.id, x, y]),
+    };
+  }
+
+  // Method shorthand is only valid as an object-literal member.
+  const fn = vm.runInNewContext(`({ ${methodSrc(SPACES, 'fillGroupHead')} }).fillGroupHead`, { escapeHtml: (s) => s });
+
+  it('a re-filled head gains no second click/dblclick/contextmenu listener', function () {
+    const { head, listeners } = makeHead();
+    fn.call(sidebar(), head, SPACE);
+    const first = listeners.filter(([t]) => t === 'click').length;
+    fn.call(sidebar(), head, SPACE); // what refreshGroupHead does on every render
+    const second = listeners.filter(([t]) => t === 'click').length;
+    assert.strictEqual(second, first, 'listeners must not accumulate across refills');
+    assert.strictEqual(first, 1, 'one click listener, attached once');
+    for (const t of ['dblclick', 'contextmenu']) {
+      assert.strictEqual(listeners.filter(([k]) => k === t).length, 1, `${t} attached once`);
+    }
+  });
+
+  it('the wired click toggles the group by id', function () {
+    const { head, listeners } = makeHead();
+    fn.call(sidebar(), head, SPACE);
+    const click = listeners.find(([t]) => t === 'click')[1];
+    click({ target: { closest: () => null } });
+    assert.deepStrictEqual(calls.toggled, ['s1']);
+  });
+
+  it('the wired handlers resolve the space live, not from the first fill', function () {
+    const { head, listeners } = makeHead();
+    const sb = sidebar();
+    sb.spaceById = () => ({ id: 's1', name: 'renamed', dir: '/d' });
+    fn.call(sb, head, SPACE);
+    const ctx = listeners.find(([t]) => t === 'contextmenu')[1];
+    ctx({ preventDefault() {}, clientX: 5, clientY: 6 });
+    assert.deepStrictEqual(calls.menus, [['s1', 5, 6]], 'menu must open on the live space object');
+  });
+});
