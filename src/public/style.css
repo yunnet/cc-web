@@ -4260,7 +4260,7 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     position: absolute;
     right: 1px;
     width: 14px;
-    height: 14px; /* generous hit target around the tick itself */
+    height: 5px; /* one ladder pitch tall: dense ladders cannot stack targets */
     padding: 0;
     background: none;
     border: none;
@@ -4268,14 +4268,15 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     cursor: pointer;
 }
 
-/* The tick: 4px of bar, plainly visible from across the room (user ask,
-   2026-10-29: the old 2px/45% hairline read as invisible). */
+/* The tick: 3px of bar in the 5px pitch (user 2026-11-20 「5px纵向等距」),
+   keeping the 2026-10-29 ask's spirit — plainly visible from across the
+   room, now as a regular ladder rather than lone 4px bars. */
 .turn-mark::after {
     content: '';
     display: block;
-    height: 4px;
-    margin-top: 5px;
-    border-radius: 2px;
+    height: 3px;
+    margin-top: 1px;
+    border-radius: 1.5px;
     background: var(--text-secondary);
     opacity: .85;
 }

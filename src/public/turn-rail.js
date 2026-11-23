@@ -1,5 +1,5 @@
 // turn-rail.js — the right-edge anchors of a conversation (DSH's turn rail,
-// on a real terminal): a minimap strip of ticks, one per question, and a
+// on a real terminal): a centered ladder of ticks, one per question, and a
 // question LIST that opens on hover — the row matching where you are looking
 // is highlighted and focused, clicking any row jumps there.
 //
@@ -107,12 +107,13 @@ class TurnRail {
         this.marks = this.scan(buf, ceiling);
 
         this.el.innerHTML = '';
-        const total = Math.max(1, buf.length);
+        const railH = this.el.clientHeight;
+        const n = this.marks.length;
         for (const m of this.marks) {
             const btn = document.createElement('button');
             btn.type = 'button';
             btn.className = 'turn-mark';
-            btn.style.top = `${(m.row / total) * 100}%`;
+            btn.style.top = TurnRail.tickTop(m.i, n, railH);
             btn.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this.jump(m.row);
@@ -122,18 +123,31 @@ class TurnRail {
         if (this.listEl && this.listEl.isConnected) this.renderList();
     }
 
-    // Cheap pass between full scans: scrollback rows never move, so the ticks
-    // only need their heights re-derived against the current buffer length —
-    // and an open list re-derives which question the viewport is on.
+    // The ladder's top for tick i of n (user 2026-11-20 「以高度1/2为基线，
+    // 5px纵向等距显示」): ticks mark QUESTIONS, not scroll positions — the old
+    // (row / bufferLength) * 100% map put every late question inside the
+    // strip's last screen and read as noise. 5px pitch off the half-height
+    // baseline, the pitch shrinking only when the ladder would outgrow the
+    // rail. Each button is one pitch tall, so a dense ladder cannot stack
+    // hit targets on top of each other.
+    static tickTop(i, n, railH) {
+        const pitch = Math.min(5, railH > 0 ? railH / n : 5);
+        const off = (i - (n - 1) / 2) * pitch - pitch / 2;
+        return `calc(50% ${off < 0 ? '-' : '+'} ${Math.abs(+off.toFixed(2))}px)`;
+    }
+
+    // Cheap pass between full scans: the ladder owes nothing to the buffer
+    // (scrollback rows never move and ticks no longer mirror them), so only a
+    // resized rail needs re-derivation — and an open list re-derives which
+    // question the viewport is on.
     reposition() {
         const term = this.view.terminal;
         if (!term || !this.el.isConnected) return;
-        const buf = term.buffer.active;
-        const total = Math.max(1, buf.length);
+        const railH = this.el.clientHeight;
         const buttons = this.el.querySelectorAll('.turn-mark');
         this.marks.forEach((m, i) => {
             const btn = buttons[i];
-            if (btn) btn.style.top = `${(m.row / total) * 100}%`;
+            if (btn) btn.style.top = TurnRail.tickTop(m.i, this.marks.length, railH);
         });
         if (this.listEl && this.listEl.isConnected) this.highlightCurrent();
     }
