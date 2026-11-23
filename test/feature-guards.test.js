@@ -699,3 +699,25 @@ describe('state icon customizer (SET-19, user 2026-11-23)', function () {
     assert.match(app, /stateIconsOpenBtn/);
   });
 });
+
+describe('working ball: solid vs white (user 2026-11-23 「实球和白球」)', function () {
+  const css = read('style.css');
+  const block = /^\.session-tab\[data-working\] \.tab-status \{([\s\S]*?)^\}/m.exec(css);
+
+  it('the block is still where the guards measure', function () {
+    assert.ok(block, 'the [data-working] .tab-status rule moved; update this test');
+  });
+
+  it('the light side is near-white, not a tint of the row', function () {
+    assert.match(block[1], /--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/);
+  });
+
+  it('the solid half and ring use the primary text colour', function () {
+    assert.match(block[1], /color: var\(--text-primary\)/);
+  });
+
+  it('one definition — the per-context hollow overrides are gone', function () {
+    assert.strictEqual((css.match(/--ball-hollow: color-mix/g) || []).length, 1,
+      'a white ball needs no row-tint variants');
+  });
+});

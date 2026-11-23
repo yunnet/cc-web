@@ -4561,10 +4561,13 @@ body.overlay-open .settings-modal       { z-index: 5004; }
    their pulses, so two animations never stack.
    --------------------------------------------------------------------------- */
 .session-tab[data-working] .tab-status {
-    /* The light side: the tab's background with a little of its text colour
-       mixed in, so an all-light moment still reads as a ball, not as an
-       empty ring. */
-    --ball-hollow: color-mix(in srgb, currentColor 30%, var(--bg-tertiary));
+    /* The light side is the BALL now, not a tint of the row (user 2026-11-23:
+       「实球和白球」): near-white in both themes, with the currentColor ring
+       carrying the shape on a light row. The solid half and the ring use the
+       primary text colour, so the solid phase reads as a filled ball rather
+       than the dimmer secondary text. */
+    --ball-hollow: color-mix(in srgb, currentColor 10%, #fff);
+    color: var(--text-primary);
     box-sizing: border-box;
     /* 2px at the 12px box: the stroke the 10px ball had at 1.5px. */
     border: 2px solid currentColor;
@@ -4579,14 +4582,6 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     transition: none;
     /* The outline stays still; the two layers inside do the turning. */
     animation: none !important;
-}
-
-.session-tab[data-working]:hover .tab-status {
-    --ball-hollow: color-mix(in srgb, currentColor 30%, var(--bg-primary));
-}
-
-.session-tab.active[data-working] .tab-status {
-    --ball-hollow: color-mix(in srgb, currentColor 30%, var(--bg-tertiary));
 }
 
 /* A turn takes 1.6s: 1s read as too fast (the user's call, 2026-09-23).
