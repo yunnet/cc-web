@@ -74,8 +74,9 @@ describe('tabs show Claude working', function () {
     // durations put the solid half and the boundary out of step.
     assert.strictEqual(half[1], edge[1], 'both layers turn at the same pace');
     assert.ok(/@keyframes tab-ball-edge \{[\s\S]*?25% \{ width: 100%; background: currentColor;[\s\S]*?75% \{ width: 100%; background: var\(--ball-hollow\)/.test(CSS), 'solid then light, a full sweep each half turn');
-    // The light side is tinted, so an all-light moment is still a ball, not an empty ring.
-    assert.ok(/--ball-hollow: color-mix\(in srgb, currentColor 30%, var\(--bg-tertiary\)\)/.test(CSS));
+    // The light side is a real near-white ball now (user 2026-11-23 「实球和
+    // 白球」); the currentColor ring carries the shape on a light row.
+    assert.ok(/--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/.test(CSS));
   });
 
   it('loads the parser before the scripts that use it', function () {
