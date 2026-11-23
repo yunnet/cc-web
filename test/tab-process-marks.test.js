@@ -106,3 +106,20 @@ describe('process-state marks (TAB-26)', function () {
     });
   });
 });
+
+describe('process-state marks (review pass, 2026-11-20)', function () {
+  it('a split pane resuming clears the marks too (not only the main view)', function () {
+    const body = code(caseBody(SPLITS, 'claude_started'));
+    assert.ok(/setTabProcessState\([^,]+,\s*null\)/.test(body),
+      'splits.js claude_started must clear the process marks — a pane resume is a resume');
+  });
+
+  it('the dead marks beat unread (!important on their background)', function () {
+    const css = read('src', 'public', 'style.css');
+    for (const attr of ['data-hibernated', 'data-stopped', 'data-fresh']) {
+      const m = new RegExp(`^\\.session-tab\\[${attr}\\] \\.tab-status::before \\{([\\s\\S]*?)^\\}`, 'm').exec(css);
+      assert.ok(m, `${attr} ::before rule is gone — this guard is measuring nothing`);
+      assert.match(m[1], /background-color:[^;]*!important/, `${attr} must out-rank unread's !important accent`);
+    }
+  });
+});

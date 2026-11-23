@@ -4752,7 +4752,8 @@ body.overlay-open .settings-modal       { z-index: 5004; }
 .session-tab[data-hibernated] .tab-status::before {
     width: 10px;
     height: 10px;
-    background-color: var(--text-secondary);
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: var(--text-secondary) !important;
     transition: none;
     animation: none !important;
     box-shadow: none;
@@ -4784,7 +4785,8 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     width: 10px;
     height: 10px;
     box-sizing: border-box;
-    background-color: transparent;
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: transparent !important;
     border: 1.5px solid currentColor;
     border-top-color: transparent;
     transition: none;
@@ -4811,7 +4813,8 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     width: 9px;
     height: 9px;
     box-sizing: border-box;
-    background-color: transparent;
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: transparent !important;
     border: 1.5px solid currentColor;
     opacity: 0.7;
     transition: none;

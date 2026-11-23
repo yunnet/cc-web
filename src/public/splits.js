@@ -449,6 +449,9 @@ class Split {
                 this.hibernated = false;
                 if (this.sessionId && this.app && this.app.sessionTabManager) {
                     this.app.sessionTabManager.updateTabStatus(this.sessionId, 'active');
+                    // A pane resume is a resume: clear the dead-state marks
+                    // the way the main view's claude_started does.
+                    this.app.sessionTabManager.setTabProcessState(this.sessionId, null);
                 }
                 break;
 
