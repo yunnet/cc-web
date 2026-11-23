@@ -416,7 +416,10 @@ class SessionTabManager {
         const serverIds = server.map(s => s.id);
         const addTabsFor = (ids) => ids.forEach(id => {
             const sv = byId.get(id);
-            if (sv) this.addTab(sv.id, sv.name, sv.active ? 'active' : 'idle', sv.workingDir, false, undefined, sv.lastActivity);
+            if (sv) {
+                this.addTab(sv.id, sv.name, sv.active ? 'active' : 'idle', sv.workingDir, false, undefined, sv.lastActivity);
+                this.setTabProcessState(sv.id, this.processStateFrom(sv));
+            }
         });
 
         // No sessions on the server at all → let init show the folder picker
@@ -633,6 +636,9 @@ class SessionTabManager {
                 console.log('[SessionManager.loadSessions] Adding tab for:', session.id);
                 // Don't auto-switch when loading existing sessions
                 this.addTab(session.id, session.name, session.active ? 'active' : 'idle', session.workingDir, false, undefined, session.lastActivity);
+                // The same payload carries the process state: paint the
+                // fresh/stopped/hibernated mark a refreshed page starts with.
+                this.setTabProcessState(session.id, this.processStateFrom(session));
                 // Set initial timestamps based on order (older sessions get older timestamps)
                 const sessionData = this.activeSessions.get(session.id);
                 if (sessionData) {
@@ -1024,6 +1030,10 @@ class SessionTabManager {
             if (this.activeTabId !== sessionId) this.switchToTab(sessionId);
             window.peerThreads.open('task');
         }));
+        // Manual hibernate (START-19): free this task's ~1.3 GB now; the
+        // conversation comes back on the next visit. English like its
+        // neighbours; the server no-ops when Claude is not running.
+        menu.appendChild(addItem('Hibernate', () => this.claudeInterface && this.claudeInterface.sendHibernate(sessionId)));
         // Pin/unpin — leads the task to the front of its group (either sort
         // mode), per-device.
         if (this.sidebar) {
@@ -1145,6 +1155,32 @@ class SessionTabManager {
     // This is the fallback now: the Stop hook (turnFinished) says it sooner and
     // for sure, but a Claude started before it was registered, or a hook that
     // never arrives, still gets its ✓ this way.
+    // First-layer process state on a task row (TAB-26): never-started ○,
+    // hibernated 🌙, stopped ⏻ — as attributes, because updateTabStatus
+    // rewrites the dot's className wholesale. Mutually exclusive; null clears
+    // all three (a running Claude is none of the dead states).
+    setTabProcessState(sessionId, state) {
+        const tab = this.tabs.get(sessionId);
+        if (!tab) return;
+        const marks = { hibernated: 'data-hibernated', stopped: 'data-stopped', fresh: 'data-fresh' };
+        for (const key of Object.keys(marks)) {
+            if (state === key) tab.setAttribute(marks[key], '');
+            else tab.removeAttribute(marks[key]);
+        }
+    }
+
+    // Which process-state mark a session record (the server's list/joined
+    // payload) calls for. Order matters: never-started outranks everything
+    // (nothing has happened yet); a remembered hibernation outranks a plain
+    // stop, because the wake paths treat them differently.
+    processStateFrom(record) {
+        if (!record) return null;
+        if (record.claudeStarted === false) return 'fresh';
+        if (record.hibernatedAt) return 'hibernated';
+        if (record.active === false && record.claudeStarted) return 'stopped';
+        return null;
+    }
+
     scheduleTabDone(sessionId, topic) {
         // Stop already put the ✓ up for this turn (it can beat the ✳ title).
         if (this._doneByStop && this._doneByStop.has(sessionId)) return;

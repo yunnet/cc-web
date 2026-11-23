@@ -80,7 +80,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TAB-10 | 标签顺序和当前标签存在浏览器里，刷新后原样恢复 | 手工 | — |
 | TAB-11 | Ctrl/Cmd+T 打开新建标签对话框；Ctrl/Cmd+W 删除当前任务（删除会话，带确认弹窗——2026-10-26 用户要求「删除时，要有确认弹窗」；无任务时拦下不误关浏览器标签） | `key:session-manager.js:t` `key:session-manager.js:w` | — |
 | TAB-12 | Ctrl/Cmd+Tab 切到最近用过的标签，Ctrl/Cmd+Shift+Tab 切到左边一个（循环）；Alt+1…9 按位置跳转 | `key:session-manager.js:Tab` | — |
-| TAB-13 | 标签状态圆点：运行中绿色脉冲，空闲蓝色呼吸，断开或出错红色 | 手工 | — |
+| TAB-13 | 标签状态圆点：统一字号框，运行中绿色脉冲，空闲蓝色呼吸，断开或出错红色，休眠月牙、已停止电源符、未启动空心圆（尺寸与优先级见 TAB-26） | 手工 | — |
 | TAB-14 | 后台标签从运行转为空闲时标为未读（圆点变蓝闪烁、名字蓝色粗体），切过去后清除 | 手工 | — |
 | TAB-15 | Claude 工作时标签圆点变成旋转的半实心小球（后台标签和分屏也生效；减少动效时不转）；停止或退出时立即消失；提示框追加 Claude 的任务主题 | `state:working` `ws-client:splits.js:exit` | `test/claude-title.test.js` |
 | TAB-16 | Claude 在没人看的标签里答完后，圆点变成绿色 ✓ 并闪 3 下：收到 Stop hook 时立即标；没有 Stop 时（旧会话、hook 失效）按标题等 8 秒宽限期再标，宽限期内有新工作、出现权限请求或打开该标签都会取消；Stop 和标题先后到达都只标一次、只通知一次；进程停止或退出不算答完 | `state:done` | `test/claude-title.test.js` |
@@ -93,6 +93,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TAB-23 | 即使一个标签都没有，Ctrl/Cmd+W 也会被拦下，不会误关浏览器标签页 | `key:session-manager.js:w` | — |
 | TAB-24 | 侧边栏任务列表纵向滚动条为 4px 细条，颜色跟随主题 | 手工 | — |
 | TAB-25 | 浏览器禁用本地存储时，标签顺序、当前标签、最近目录、上次启动选项都不记住，但不报错 | 手工 | — |
+| TAB-26 | 任务行状态图标体系：状态框统一为字号大小（12px×ui-scale），工作中旋转球、完成 ✓（不再被左缘裁切，ui-scale 放大同样成立）、待批准琥珀共用一个框；新增进程层图标——休眠月牙（灰蓝）、已停止电源符（/exit、崩溃、停止共用）、未启动空心圆；状态切换不再引起行布局抖动；优先级 待批准>工作球>✓>月牙>电源>空心>未读；面包屑圆点同步镜像 | `state:hibernated` `state:stopped` `state:fresh` | `test/feature-guards.test.js` `test/tab-process-marks.test.js` |
 ## 空间与任务（侧边栏）
 
 | ID | 功能 | 入口 | 守卫 |
@@ -185,6 +186,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | START-16 | 同一会话里 Claude 已在运行时再点 Start，返回「Claude is already running」，不会起第二个进程；没加入会话就启动则提示 No session joined | 手工 | — |
 | START-17 | 闲置休眠：Claude 空闲、没人在看（后台标签不算）、没在等权限确认、没在跑命令，超过 1 小时就由服务端停掉以省内存；同时运行的 Claude 超过 6 个时，先停最久没用、且已安静 2 分钟以上的；正在工作的永不停。被停的任务终端里写一行灰色「[已休眠]…」，不弹 Start 面板、不标错误；切回该任务时打印「正在恢复…」并用默认选项自动 `--resume`。阈值可用环境变量 `CCW_HIBERNATE_IDLE_MIN`（0 关闭）、`CCW_MAX_RUNNING_CLAUDE`（0 不限）调整（用户 2026-11-07 定：1 小时、6 个） | `ws-client:app.js:claude_hibernated` `file:src/hibernation.js` | `test/hibernation.test.js` |
 | START-18 | 页面加载后，在浏览器空闲时逐个把其他**正在运行**的会话在后台连上并回放好（按可见终端的尺寸排版、不上报尺寸、不启动 Claude），第一次点开也是立即显示；分屏模式下不做 | 手工 | — |
+| START-19 | 手动休眠：任务右键菜单 Hibernate（英文，与邻居一致）→ 服务端停掉该 Claude（reason manual），终端写一行灰色 [Hibernated] stopped by you…，任务行显月牙；真睡——不因正看着而自动唤醒、刷新后不自动拉起（START-06 对手动休眠例外），切走再切回或敲键即 --resume 恢复 | `ws-server:hibernate` | `test/manual-hibernate.test.js` |
 ## Sessions 面板（会话与对话）
 
 | ID | 功能 | 入口 | 守卫 |

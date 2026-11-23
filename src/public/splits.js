@@ -449,12 +449,16 @@ class Split {
                 this.hibernated = false;
                 if (this.sessionId && this.app && this.app.sessionTabManager) {
                     this.app.sessionTabManager.updateTabStatus(this.sessionId, 'active');
+                    // A pane resume is a resume: clear the dead-state marks
+                    // the way the main view's claude_started does.
+                    this.app.sessionTabManager.setTabProcessState(this.sessionId, null);
                 }
                 break;
 
             case 'claude_stopped':
                 if (this.sessionId && this.app && this.app.sessionTabManager) {
                     this.app.sessionTabManager.setTabWorking(this.sessionId, false);
+                    this.app.sessionTabManager.setTabProcessState(this.sessionId, 'stopped');
                 }
                 this.terminal.write(`\r\n\x1b[33m${this.alias()} stopped\x1b[0m\r\n`);
                 break;
@@ -465,13 +469,20 @@ class Split {
                 const stm = this.app && this.app.sessionTabManager;
                 if (stm && this.sessionId) {
                     stm.setTabWorking(this.sessionId, false);
+                    // Keep the non-active status; add the mark.
                     stm.updateTabStatus(this.sessionId, 'idle');
+                    stm.setTabProcessState(this.sessionId, 'hibernated');
                 }
-                const why = msg.reason === 'cap'
-                    ? `too many ${this.alias()} instances running at once`
-                    : `idle for ${msg.idleMinutes} min`;
-                this.terminal.write(`\r\n\x1b[2m[Hibernated] ${why}, so ${this.alias()} was stopped to save memory. The conversation resumes when you focus this pane.\x1b[0m\r\n`);
-                if (this.isActive && document.visibilityState === 'visible') this.resumeIfHibernated();
+                const manual = msg.reason === 'manual';
+                const why = manual
+                    ? 'stopped by you to save memory'
+                    : `${msg.reason === 'cap'
+                        ? `too many ${this.alias()} instances running at once`
+                        : `idle for ${msg.idleMinutes} min`}, so ${this.alias()} was stopped to save memory`;
+                this.terminal.write(`\r\n\x1b[2m[Hibernated] ${why}. The conversation resumes when you focus this pane.\x1b[0m\r\n`);
+                // A manual hibernate truly sleeps (user 2026-11-20): only the
+                // idle sweep's catches get the instant resume.
+                if (msg.reason !== 'manual' && this.isActive && document.visibilityState === 'visible') this.resumeIfHibernated();
                 break;
             }
 

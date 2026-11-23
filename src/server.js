@@ -1099,6 +1099,11 @@ class ClaudeCodeWebServer {
         name: session.name,
         created: session.created,
         active: session.active,
+        // Same process-state trio as session_joined: the sidebar paints the
+        // fresh/stopped/hibernated marks from this list after a refresh.
+        claudeStarted: !!session.claudeStarted,
+        hibernatedAt: session.hibernatedAt || null,
+        hibernatedReason: session.hibernatedReason || null,
         workingDir: session.workingDir,
         spaceId: session.spaceId || null,
         connectedClients: session.connections.size,
@@ -2010,6 +2015,20 @@ class ClaudeCodeWebServer {
         }
         break;
 
+      case 'hibernate':
+        // Manual hibernate (START-19): the task menu's Hibernate. Same guards
+        // as 'stop' plus session.active — a stopped session is a no-op, because
+        // the menu item is always visible. Routed through hibernateClaude so
+        // the browsers get the hibernated notice (not a bare stop) and the wake
+        // paths can tell reason 'manual' from the idle sweep's.
+        if (wsInfo.claudeSessionId) {
+          const session = this.getOwnedSession(wsInfo.userId, wsInfo.claudeSessionId);
+          if (session && session.connections.has(wsId) && session.active) {
+            await this.hibernateClaude(session, { reason: 'manual', idleMs: 0 });
+          }
+        }
+        break;
+
       case 'ping':
         this.sendToWebSocket(wsInfo.ws, { type: 'pong' });
         break;
@@ -2255,6 +2274,12 @@ class ClaudeCodeWebServer {
       sessionName: session.name,
       workingDir: session.workingDir,
       active: session.active,
+      // The process state a joining browser cannot infer from `active` alone:
+      // never-started (fresh), hibernated (and why — a manual one must not be
+      // auto-resumed by a refresh), for the tab marks and the wake gates.
+      claudeStarted: !!session.claudeStarted,
+      hibernatedAt: session.hibernatedAt || null,
+      hibernatedReason: session.hibernatedReason || null,
       // Replay depth follows the same setting as persistence — it used to be a
       // separate hard-coded 200, which meant raising the persist cap changed
       // nothing the browser could actually show — but bounded by bytes as well,
@@ -2506,6 +2531,9 @@ class ClaudeCodeWebServer {
       session.startedAt = Date.now();
       session.hibernating = false;
       session.hibernationNotice = null;
+      // A running Claude is none of the dead states a tab can mark.
+      session.hibernatedAt = null;
+      session.hibernatedReason = null;
       session.awaitingPermission = false;
       // One more running Claude may push the count over the cap; settle it
       // soon, not at the next minute's sweep.
@@ -2651,6 +2679,10 @@ class ClaudeCodeWebServer {
     const minutes = Math.round((pick.idleMs || 0) / 60000);
     session.hibernating = true;
     session.hibernatedAt = Date.now();
+    // Why it was put to sleep — the browser gates the auto-resume paths on
+    // 'manual' (a manual hibernate truly sleeps), so the reason must survive
+    // in memory for a page refresh to see. Cleared on the next start.
+    session.hibernatedReason = pick.reason;
     // Sent by onExit once the process has gone (see there); the timer is the
     // fallback for an exit that never reports.
     session.hibernationNotice = {

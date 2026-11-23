@@ -197,6 +197,9 @@ body {
 .crumb-dot.unread { background-color: var(--accent); box-shadow: 0 0 0 2px var(--bg-secondary), 0 0 0 3px var(--accent); }
 .crumb-dot[data-awaiting] { background-color: var(--warning); }
 .crumb-dot[data-done] { background-color: var(--success); }
+/* The process marks mirror the same way (spaces.js copies the attributes). */
+.crumb-dot[data-hibernated] { background-color: var(--text-secondary); }
+.crumb-dot[data-stopped] { background-color: var(--text-secondary); opacity: 0.8; }
 
 /* direction:rtl = middle truncation for paths: the head folds away and the
    meaningful tail (…/cgs-master) stays visible. */
@@ -938,32 +941,52 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
 }
 
 .tab-status {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+    /* One box for every state, the font's own size (user 2026-11-20: 「旋转球
+       是不是可以大点，至少和字体大小一致」). The ✓ glyph is this size too, so a
+       box smaller than it was what clipped it at .tab-content's left edge, and
+       a single footprint stops the name shifting when the state changes. The
+       plain dot is drawn inside (the ::before), at its old 8px. */
+    width: calc(12px * var(--ui-scale, 1));
+    height: calc(12px * var(--ui-scale, 1));
     flex-shrink: 0;
-    transition: background-color 0.2s ease;
     position: relative;
 }
 
-.tab-status.active {
+/* Every state draws on the box's ::before, centered by inset + auto margins;
+   each state sizes and colours its own. Mark states (working/done/awaiting/
+   hibernated/stopped/fresh) re-declare the geometry they need — the base only
+   provides the anchor. */
+.tab-status::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    margin: auto;
+    border-radius: 50%;
+    background-color: transparent;
+    transition: background-color 0.2s ease;
+}
+
+.tab-status.active::before {
+    width: 8px;
+    height: 8px;
     background-color: var(--success);
 }
 
-.tab-status.idle {
+.tab-status.idle::before {
+    width: 8px;
+    height: 8px;
     background-color: var(--accent);  /* Claude likely finished; still, only running moves */
 }
 
-.tab-status.disconnected {
-    background-color: var(--error);
-}
-
-.tab-status.error {
+.tab-status.disconnected::before,
+.tab-status.error::before {
+    width: 8px;
+    height: 8px;
     background-color: var(--error);
 }
 
 /* Pulse animation for active sessions */
-.tab-status.pulse {
+.tab-status.pulse::before {
     animation: pulse 2s infinite;
 }
 
@@ -975,7 +998,7 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
 }
 
 /* Unread: a still accent dot with a ring, so it reads apart from idle. */
-.tab-status.unread {
+.tab-status.unread::before {
     background-color: var(--accent) !important;
     box-shadow: 0 0 0 2px var(--bg-secondary), 0 0 0 3px var(--accent);
 }
@@ -4541,10 +4564,10 @@ body.overlay-open .settings-modal       { z-index: 5004; }
        mixed in, so an all-light moment still reads as a ball, not as an
        empty ring. */
     --ball-hollow: color-mix(in srgb, currentColor 30%, var(--bg-tertiary));
-    width: 10px;
-    height: 10px;
     box-sizing: border-box;
-    border: 1.5px solid currentColor;
+    /* 2px at the 12px box: the stroke the 10px ball had at 1.5px. */
+    border: 2px solid currentColor;
+    border-radius: 50%;
     background-color: var(--ball-hollow) !important;
     background-image: none !important;
     box-shadow: none;
@@ -4578,6 +4601,11 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     top: 0;
     bottom: 0;
     left: 0;
+    /* The base ::before anchors with inset+auto margins; the half layer must
+       stick to the LEFT edge, so give back what the anchor took. */
+    right: auto;
+    margin: 0;
+    border-radius: 0;
     width: 50%;
     background: currentColor;
     animation: tab-ball-half 1.6s linear infinite;
@@ -4597,6 +4625,7 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     border-radius: 50%;
     animation: tab-ball-edge 1.6s infinite;
 }
+
 
 @keyframes tab-ball-half {
     0%, 24.9% { left: 0; }
@@ -4627,13 +4656,20 @@ body.overlay-open .settings-modal       { z-index: 5004; }
    status colours (unread's is !important) and their pulses the same way.
    --------------------------------------------------------------------------- */
 .session-tab[data-done] .tab-status {
-    width: 10px;
-    height: 10px;
     background-color: transparent !important;
     box-shadow: none;
     color: var(--success);
     transition: none;
     animation: tab-done-flash 0.4s ease-in-out 3 !important;
+}
+
+/* The dot would show through the ✓: a done tab still carries its idle class,
+   whose ::before is the blue dot. Take it off the box level, like the old
+   transparent background did. */
+.session-tab[data-done] .tab-status::before {
+    background: none !important;
+    box-shadow: none !important;
+    animation: none !important;
 }
 
 .session-tab[data-done] .tab-status::after {
@@ -4666,8 +4702,13 @@ body.overlay-open .settings-modal       { z-index: 5004; }
    awaiting; working again takes this off). Self-contained like the blocks above.
    --------------------------------------------------------------------------- */
 .session-tab[data-awaiting] .tab-status {
+    transition: none;
+}
+
+.session-tab[data-awaiting] .tab-status::before {
     width: 9px;
     height: 9px;
+    /* !important: unread's accent is !important too, and awaiting outranks it. */
     background-color: var(--warning) !important;
     background-image: none !important;
     border: none;
@@ -4699,6 +4740,88 @@ body.overlay-open .settings-modal       { z-index: 5004; }
 @media (prefers-reduced-motion: reduce) {
     .session-tab[data-awaiting] .tab-status { animation: none !important; }
 }
+
+/* ---------------------------------------------------------------------------
+   Hibernated (🌙). The server stopped this task's Claude to save memory —
+   after an hour unseen, over the running cap, or the task menu's Hibernate.
+   A crescent: a full disc with a row-coloured disc offset over it, the same
+   color-mix thinking as the working ball's hollow side, so it reads on a
+   plain, a hovered and the active row in either theme. Clicking the task
+   (or typing in it) resumes the conversation.
+   --------------------------------------------------------------------------- */
+.session-tab[data-hibernated] .tab-status::before {
+    width: 10px;
+    height: 10px;
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: var(--text-secondary) !important;
+    transition: none;
+    animation: none !important;
+    box-shadow: none;
+}
+
+.session-tab[data-hibernated] .tab-status::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    transform: translate(-18%, -50%);
+    border-radius: 50%;
+    background-color: var(--bg-tertiary);
+}
+
+.session-tab[data-hibernated]:hover .tab-status::after {
+    background-color: var(--bg-primary);
+}
+
+/* ---------------------------------------------------------------------------
+   Stopped (⏻). The Claude is not running: it exited (/exit, a crash), was
+   stopped, or the server restarted. One icon for all of them (user
+   2026-11-20) — every one of them resumes on the next click. The power
+   symbol: a ring with a gap at the top and the stroke through it.
+   --------------------------------------------------------------------------- */
+.session-tab[data-stopped] .tab-status::before {
+    width: 10px;
+    height: 10px;
+    box-sizing: border-box;
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: transparent !important;
+    border: 1.5px solid currentColor;
+    border-top-color: transparent;
+    transition: none;
+    animation: none !important;
+    box-shadow: none;
+}
+
+.session-tab[data-stopped] .tab-status::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 2px;
+    height: 6px;
+    transform: translate(-50%, -58%);
+    background-color: currentColor;
+}
+
+/* ---------------------------------------------------------------------------
+   Fresh (○). The task exists but Claude has never run in it — nothing has
+   happened yet. A hollow circle, lighter than the stopped ring.
+   --------------------------------------------------------------------------- */
+.session-tab[data-fresh] .tab-status::before {
+    width: 9px;
+    height: 9px;
+    box-sizing: border-box;
+    /* !important: unread's accent is !important, and a dead mark outranks it. */
+    background-color: transparent !important;
+    border: 1.5px solid currentColor;
+    opacity: 0.7;
+    transition: none;
+    animation: none !important;
+    box-shadow: none;
+}
+
 
 /* ---------------------------------------------------------------------------
    Hand-offs between tasks (peer-threads.js). A sender's task carries a small

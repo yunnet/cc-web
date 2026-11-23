@@ -1843,6 +1843,16 @@ class ClaudeCodeWebInterface {
         this.startClaudeSession(this.startDefaultsOptions());
     }
 
+    // The task menu's Hibernate (START-19): stop this task's Claude through
+    // the server's hibernation path, so it sleeps until the next visit
+    // instead of showing a stopped panel. No-op server-side when not running.
+    // Needs the view's own socket: the server only honours the message from
+    // a connection attached to that session.
+    sendHibernate(sessionId) {
+        const view = this.views && this.views.get(sessionId);
+        if (view) this.sendOn(view, { type: 'hibernate' });
+    }
+
     async showSession(sessionId) {
         if (!sessionId) return;
         const previous = this.activeView;
@@ -1937,6 +1947,8 @@ class ClaudeCodeWebInterface {
                 // Add tab for the new session if using tab manager
                 if (this.sessionTabManager) {
                     this.sessionTabManager.addTab(message.sessionId, message.sessionName, 'idle', message.workingDir, true, message.spaceId || null);
+                    // Brand new: Claude has never run in it (the ○ mark).
+                    this.sessionTabManager.setTabProcessState(message.sessionId, 'fresh');
                     // The join that follows auto-starts with the defaults
                     // (2026-10-28) — starting here too would race it.
                     this.sessionTabManager.switchToTab(message.sessionId);
@@ -1949,6 +1961,9 @@ class ClaudeCodeWebInterface {
             case 'session_joined':
                 console.log('[session_joined] Message received, active:', message.active, 'tabs:', this.sessionTabManager?.tabs.size);
                 if (view) view.sessionId = message.sessionId;
+                // A refreshed page must know a task is asleep (and why) even
+                // though the hibernation notice arrived before the reload.
+                if (view) view.hibernated = !!message.hibernatedAt;
                 // Chrome that describes the session on screen — working dir, visual
                 // settings, split panes. A background view joining must not repaint
                 // the header with a session you are not looking at.
@@ -2033,6 +2048,12 @@ class ClaudeCodeWebInterface {
                     const { options } = this.pendingStart;
                     this.pendingStart = null;
                     this.startClaudeSession(options);
+                } else if (message.hibernatedReason === 'manual') {
+                    // A manually hibernated task truly sleeps (user 2026-11-20):
+                    // no auto-start on refresh — START-06's carve-out. The
+                    // replayed buffer above already carries the [Hibernated]
+                    // line and the tab its moon; switching away and back, or
+                    // typing in the task, wakes it.
                 } else {
                     // Session exists but Claude is not running. 2026-10-28, the
                     // user's ask — no Start prompt on every post-restart click:
@@ -2081,6 +2102,8 @@ class ClaudeCodeWebInterface {
                 const startedId = (view && view.sessionId) || this.currentClaudeSessionId;
                 if (this.sessionTabManager && startedId) {
                     this.sessionTabManager.updateTabStatus(startedId, 'active');
+                    // A running Claude is none of the dead states a row can mark.
+                    this.sessionTabManager.setTabProcessState(startedId, null);
                 }
                 break;
             }
@@ -2093,17 +2116,25 @@ class ClaudeCodeWebInterface {
                 if (view) view.hibernated = true;
                 if (this.sessionTabManager && hid) {
                     this.sessionTabManager.setTabWorking(hid, false);
+                    // Keep the non-active status (resumeHibernated's
+                    // "resumed elsewhere" check relies on it) and add the mark.
                     this.sessionTabManager.updateTabStatus(hid, 'idle');
+                    this.sessionTabManager.setTabProcessState(hid, 'hibernated');
                 }
                 this.flushTerminalWrites(view);
-                const why = message.reason === 'cap'
-                    ? `too many ${this.getAlias()} instances running at once`
-                    : `idle for ${message.idleMinutes} min`;
+                const manual = message.reason === 'manual';
+                const why = manual
+                    ? 'stopped by you to save memory'
+                    : `${message.reason === 'cap'
+                        ? `too many ${this.getAlias()} instances running at once`
+                        : `idle for ${message.idleMinutes} min`}, so ${this.getAlias()} was stopped to save memory`;
                 ((view && view.terminal) || this.terminal).writeln(
-                    `\r\n\x1b[2m[Hibernated] ${why}, so ${this.getAlias()} was stopped to save memory. The conversation resumes when you switch back to this task.\x1b[0m`);
+                    `\r\n\x1b[2m[Hibernated] ${why}. The conversation resumes when you switch back to this task.\x1b[0m`);
                 // Watching it when it happened (the server only picks unseen
-                // ones, but a window can come back in between): resume now.
-                if (forActive && view && document.visibilityState === 'visible') this.resumeHibernated(view);
+                // ones, but a window can come back in between): resume now —
+                // unless YOU put it to sleep: a manual hibernate truly sleeps
+                // until you come back to the task (user 2026-11-20).
+                if (message.reason !== 'manual' && forActive && view && document.visibilityState === 'visible') this.resumeHibernated(view);
                 break;
             }
 
@@ -2111,6 +2142,7 @@ class ClaudeCodeWebInterface {
                 // Stopped mid-answer, the last title may still be ◐: stop the ball.
                 const stoppedId = (view && view.sessionId) || this.currentClaudeSessionId;
                 if (this.sessionTabManager && stoppedId) this.sessionTabManager.setTabWorking(stoppedId, false);
+                if (this.sessionTabManager && stoppedId) this.sessionTabManager.setTabProcessState(stoppedId, 'stopped');
                 this.flushTerminalWrites(view);
                 ((view && view.terminal) || this.terminal).writeln(`\r\n\x1b[33m${this.getAlias()} stopped\x1b[0m`);
                 // Start prompt to restart it - only for the session on screen,
@@ -2144,6 +2176,7 @@ class ClaudeCodeWebInterface {
                 const exitId = (view && view.sessionId) || this.currentClaudeSessionId;
                 // Exited mid-answer, the last title may still be ◐: stop the ball.
                 if (this.sessionTabManager && exitId) this.sessionTabManager.setTabWorking(exitId, false);
+                if (this.sessionTabManager && exitId) this.sessionTabManager.setTabProcessState(exitId, 'stopped');
                 if (this.sessionTabManager && exitId && message.code !== 0) {
                     this.sessionTabManager.markSessionError(exitId, true);
                 }

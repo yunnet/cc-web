@@ -643,3 +643,34 @@ describe('PEER-02..04 hand-offs between tasks (peer-threads.js)', function () {
     assert.match(read('app.js'), /\['peerThreadsBtnMenu', 'peerThreadsBtn'\]/);
   });
 });
+
+describe('status marks share one box size (user 2026-11-20)', function () {
+  // 「旋转球是不是可以大点，至少和字体大小一致」+ the ✓ clipped at the row's
+  // left edge: every state now lives in ONE .tab-status box the size of the
+  // font, so nothing is cut and the name never shifts when the state changes.
+  const css = read('style.css');
+
+  it('the .tab-status box is the font size and scales with ui-scale', function () {
+    const m = /^\.tab-status \{([\s\S]*?)^\}/m.exec(css);
+    assert.ok(m, 'the .tab-status base rule moved; update this test');
+    assert.match(m[1], /width:\s*calc\(12px \* var\(--ui-scale, 1\)\)/, 'box width must be the font size');
+    assert.match(m[1], /height:\s*calc\(12px \* var\(--ui-scale, 1\)\)/, 'box height must be the font size');
+  });
+
+  it('no mark rule sets its own width or height — one box for every state', function () {
+    const offenders = [];
+    const re = /^\.session-tab\[data-[a-z]+\][^{]*\.tab-status\s*\{[^}]*\b(width|height)\s*:/gm;
+    let m;
+    while ((m = re.exec(css))) offenders.push(m[0].slice(0, m[0].indexOf('{')).trim());
+    assert.deepStrictEqual(offenders, [], 'mark rules must not size the box: ' + offenders.join(', '));
+  });
+
+  it('the breadcrumb dot mirrors the three process marks', function () {
+    const spaces = read('spaces.js');
+    for (const attr of ['data-hibernated', 'data-stopped', 'data-fresh']) {
+      assert.match(spaces, new RegExp(`'${attr}'`), `crumb-dot copy list must include ${attr}`);
+    }
+    assert.match(css, /\.crumb-dot\[data-hibernated\]/);
+    assert.match(css, /\.crumb-dot\[data-stopped\]/);
+  });
+});
