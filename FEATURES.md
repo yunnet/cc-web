@@ -319,6 +319,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | SET-16 | 菜单底部的版本行可以选中复制，悬停提示解释「build id 相同 = 两个实例代码相同」 | 手工 | — |
 | SET-17 | 设置面板「任务默认启动选项」：模型/权限/强度三个下拉，读写与「上次启动的选择」同一份记录（localStorage `cc-web-last-start-options`）；点未运行任务自动启动（START-06）与新建对话框预填（NEW-04）都用它；跳过权限不出现在默认里 | `control:settingsDefaultModel` `control:settingsDefaultPermission` `control:settingsDefaultEffort` | — |
 | SET-18 | 页头齿轮左边的主题按钮：一键切换 Dark/Light（深色显示月亮，浅色显示太阳），和设置里的 Theme 是同一个设置——只写全局主题（不再写当前会话），切换会话不会改变它，设置弹窗的下拉同步，不刷新页面 | `control:themeToggleBtn` | — |
+| SET-19 | 设置面板「State icons…」自定义任务行状态图标：10 个状态逐行配置——六个标记态（工作球/✓/待批准/休眠/已停止/未启动）可换单字符字形（emoji 可，附预设字形）与颜色，四个圆点态（运行/空闲/出错/未读，未读连同外环一起换色）只换颜色；主题四色一键色片；改动即时生效（预览方块本身就是被自定义规则渲染的 .session-tab，所有任务行同刻刷新）；行内 Reset 与全局 Restore defaults 回内置手绘图标；全局持久化（localStorage `cc-web-state-icons`，同主题规则不分会话）；实现为运行时注入 `#state-icons-custom` 覆盖样式、默认 CSS 一字不动 | `control:stateIconsOpenBtn` `control:closeStateIconsBtn` `control:stateIconsResetAllBtn` `file:src/public/state-icons.js` | `test/state-icons.test.js` |
 ## 技能管理
 
 > 技能有三种来源，只有插件有目录、安装器和开关，所以**安装的单位是插件**，面板把每个插件带的技能名列出来。

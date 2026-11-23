@@ -496,6 +496,11 @@
                         <button class="btn btn-secondary btn-small" id="skillsOpenBtn" type="button">Manage skills</button>
                     </div>
                     <div class="setting-group setting-group-block">
+                        <label>State icons:</label>
+                        <p class="setting-hint">Pick your own glyph and colour for the task-row status icons. Previews live; <em>Restore defaults</em> puts the built-in icons back.</p>
+                        <button class="btn btn-secondary btn-small" id="stateIconsOpenBtn" type="button">Customize icons</button>
+                    </div>
+                    <div class="setting-group setting-group-block">
                         <label>Plan directories:</label>
                         <p class="setting-hint" id="planDirsHint">The current project's <code>.claude/plans</code> is always available. Add extra directories to serve plans from other projects.</p>
                         <div class="plan-dirs-list" id="planDirsList"></div>
@@ -774,6 +779,23 @@
             </div>
         </div>
 
+        <div class="session-modal drawer drawer-mid" id="stateIconsModal">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2>State icons</h2>
+                    <button class="close-btn" id="closeStateIconsBtn">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <!-- The rows are built by app.js from StateIcons.DEFAULTS;
+                         each preview host is a .session-tab so the very rules
+                         being customized render it. -->
+                    <div id="stateIconsRows"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary btn-small" id="stateIconsResetAllBtn" type="button">Restore defaults</button>
+                </div>
+            </div>
+        </div>
         <div class="session-modal drawer drawer-mid" id="skillsModal">
             <div class="modal-content">
                 <div class="modal-header">
@@ -1106,6 +1128,7 @@
     <script src="context-ring.js"></script>
     <script src="terminal-links.js"></script>
     <script src="turn-rail.js"></script>
+    <script src="state-icons.js"></script>
     <script src="splits.js"></script>
     <script src="file-explorer.js"></script>
     <script src="conversations.js"></script>

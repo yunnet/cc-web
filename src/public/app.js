@@ -1551,6 +1551,22 @@ class ClaudeCodeWebInterface {
             this.openSkillsPanel();
         });
 
+        // State icon customizer (SET-19): same shape as the skills entry —
+        // Settings hands over to its own panel.
+        const stateIconsOpen = document.getElementById('stateIconsOpenBtn');
+        if (stateIconsOpen) stateIconsOpen.addEventListener('click', () => {
+            this.hideSettings();
+            this.openStateIconsDialog();
+        });
+        const stateIconsClose = document.getElementById('closeStateIconsBtn');
+        if (stateIconsClose) stateIconsClose.addEventListener('click', () => this.hideStateIconsDialog());
+        const stateIconsResetAll = document.getElementById('stateIconsResetAllBtn');
+        if (stateIconsResetAll) stateIconsResetAll.addEventListener('click', () => {
+            StateIcons.save({});
+            StateIcons.apply({});
+            this.renderStateIconRows();
+        });
+
         const saveBtn = document.getElementById('saveSettingsBtn');
         const fontSizeSlider = document.getElementById('fontSize');
         const fontSizeValue = document.getElementById('fontSizeValue');
@@ -2706,6 +2722,121 @@ class ClaudeCodeWebInterface {
         if (window.skillsPanel) window.skillsPanel.open(pane);
     }
 
+    // ---- State icon customizer (SET-19) ------------------------------------
+    // One row per task-row state (StateIcons.DEFAULTS). The PREVIEW is the
+    // stock renderer itself — its host is a .session-tab, so every rule being
+    // customized (and whatever #state-icons-custom currently overrides)
+    // paints it. Edits commit straight away: save + apply, and the previews
+    // and every live task row follow in the same tick.
+
+    openStateIconsDialog() {
+        if (!window.StateIcons) return;
+        this.renderStateIconRows();
+        document.getElementById('stateIconsModal')?.classList.add('active');
+    }
+
+    hideStateIconsDialog() {
+        document.getElementById('stateIconsModal')?.classList.remove('active');
+    }
+
+    renderStateIconRows() {
+        const host = document.getElementById('stateIconsRows');
+        if (!host || !window.StateIcons) return;
+        host.textContent = '';
+        const map = StateIcons.load();
+        // The theme's own accents as one-tap colour chips.
+        const cs = getComputedStyle(document.documentElement);
+        const chips = [cs.getPropertyValue('--accent'), cs.getPropertyValue('--success'),
+            cs.getPropertyValue('--warning'), cs.getPropertyValue('--error')].map((v) => v && v.trim()).filter(Boolean);
+
+        const dotClass = { active: 'active', idle: 'idle', error: 'disconnected', unread: 'unread' };
+
+        for (const st of StateIcons.DEFAULTS) {
+            const row = document.createElement('div');
+            row.className = 'state-icon-row';
+
+            // Preview — see the comment above for why the host is a tab.
+            const previewHost = document.createElement('span');
+            previewHost.className = 'session-tab state-icon-host';
+            const preview = document.createElement('span');
+            preview.className = 'tab-status';
+            if (st.glyphable) previewHost.setAttribute('data-' + st.key, '');
+            else if (dotClass[st.key]) preview.classList.add(dotClass[st.key]);
+            previewHost.appendChild(preview);
+            row.appendChild(previewHost);
+
+            const label = document.createElement('span');
+            label.className = 'state-icon-label';
+            label.textContent = st.label;
+            row.appendChild(label);
+
+            const cfg = map[st.key] || {};
+            // Merge from the LIVE entry, never a snapshot taken at row build:
+            // setting a glyph and then a colour must keep both (a stale cfg
+            // closure dropped whatever was committed first — caught in the
+            // S62 run, 2026-11-23).
+            const setCfg = (patch, inputs) => {
+                const next = { ...(map[st.key] || {}), ...patch };
+                for (const k of Object.keys(next)) if (!next[k]) delete next[k];
+                if (Object.keys(next).length) map[st.key] = next; else delete map[st.key];
+                StateIcons.save(map);
+                StateIcons.apply(map);
+                if (inputs) for (const i of inputs) i();
+            };
+
+            if (st.glyphable) {
+                const glyphInput = document.createElement('input');
+                glyphInput.type = 'text';
+                glyphInput.className = 'state-icon-glyph';
+                glyphInput.value = cfg.glyph || '';
+                const syncGlyph = () => { glyphInput.value = (map[st.key] || {}).glyph || ''; };
+                glyphInput.addEventListener('change', () => setCfg({ glyph: StateIcons.firstCodePoint(glyphInput.value) }, [syncGlyph]));
+                row.appendChild(glyphInput);
+
+                for (const preset of st.presets) {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'btn btn-secondary btn-small state-icon-preset';
+                    chip.textContent = preset;
+                    chip.title = `Use ${preset}`;
+                    chip.addEventListener('click', () => setCfg({ glyph: preset }, [syncGlyph]));
+                    row.appendChild(chip);
+                }
+            }
+
+            const colorInput = document.createElement('input');
+            colorInput.type = 'color';
+            colorInput.className = 'state-icon-color';
+            colorInput.value = /^#[0-9a-fA-F]{3,8}$/.test(cfg.color || '') ? cfg.color : '#888888';
+            colorInput.addEventListener('change', () => setCfg({ color: colorInput.value }));
+            row.appendChild(colorInput);
+
+            for (const hex of chips) {
+                const chip = document.createElement('button');
+                chip.type = 'button';
+                chip.className = 'state-icon-preset';
+                chip.title = hex;
+                chip.style.background = hex;
+                chip.addEventListener('click', () => { colorInput.value = hex; setCfg({ color: hex }); });
+                row.appendChild(chip);
+            }
+
+            const resetBtn = document.createElement('button');
+            resetBtn.type = 'button';
+            resetBtn.className = 'btn btn-secondary btn-small';
+            resetBtn.textContent = 'Reset';
+            resetBtn.addEventListener('click', () => {
+                delete map[st.key];
+                StateIcons.save(map);
+                StateIcons.apply(map);
+                this.renderStateIconRows();
+            });
+            row.appendChild(resetBtn);
+
+            host.appendChild(row);
+        }
+    }
+
     showSettings() {
         const modal = document.getElementById('settingsModal');
         modal.classList.add('active');
@@ -3020,6 +3151,9 @@ class ClaudeCodeWebInterface {
     // Apply a settings object live (no reload) to the main terminal + splits.
     applySettings(settings) {
         this.applyTheme(settings.theme);
+        // Custom state icons (SET-19): global like the theme, applied at boot
+        // and re-applied (idempotent) on every settings save.
+        if (window.StateIcons) StateIcons.apply(StateIcons.load());
         this.terminal.options.fontSize = settings.fontSize;
         // The spaces sidebar's text answers to the same Font Size slider as the
         // terminal (user 2026-11-19): its font-size rules read this factor,

@@ -674,3 +674,28 @@ describe('status marks share one box size (user 2026-11-20)', function () {
     assert.match(css, /\.crumb-dot\[data-stopped\]/);
   });
 });
+
+describe('state icon customizer (SET-19, user 2026-11-23)', function () {
+  // 「在设置里面，给我一个自定义图标的弹窗和功能」: the entry points must
+  // exist, and customizations may only ever be the RUNTIME-injected
+  // #state-icons-custom — the stock drawn icons in style.css are pinned by the
+  // guards above and must stay literal.
+  it('Settings has the entry and the dialog, and the module is loaded', function () {
+    const html = read('index.html');
+    for (const id of ['stateIconsOpenBtn', 'stateIconsModal', 'closeStateIconsBtn', 'stateIconsResetAllBtn']) {
+      assert.ok(html.includes(`id="${id}"`), `${id} is gone — this guard is measuring nothing`);
+    }
+    assert.match(html, /<script src="state-icons\.js">/);
+  });
+
+  it('custom glyphs never land in style.css — overrides are injected at runtime only', function () {
+    assert.ok(!read('style.css').includes('state-icons-custom'),
+      'a customization belongs to #state-icons-custom (runtime), not to the stock stylesheet');
+  });
+
+  it('app.js applies the saved map at boot and binds the Settings entry', function () {
+    const app = read('app.js');
+    assert.match(app, /StateIcons\.apply\(StateIcons\.load\(\)\)/);
+    assert.match(app, /stateIconsOpenBtn/);
+  });
+});

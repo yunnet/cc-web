@@ -88,3 +88,4 @@ S25–S30（技能面板）于 2026-09-26 在一次性实例（32354）上跑过
 S31–S38（空间侧边栏）于 2026-10-26 在一次性实例（32354，`CCW_DATA_DIR` 临时目录、每轮重新播种）上以 Playwright 量化跑过：布局套件 16/17（1 项为脚本 rgb/hex 同色对比假阴性）、交互套件 15/15。过程与两个真实层叠缺陷的修复记在 `ts/.claude/plans/2026-10-26-空间任务侧边栏布局.md` 的「实测记录」。
 | S60 | TAB-26 | 临时实例上建一个任务，依次调 `setTabProcessState(id, 'hibernated' | 'stopped' | 'fresh' | null)`，每次截图任务行；再把 `--ui-scale` 调到 1.5 让任务进入完成态（`data-done`）截图 | 三枚新图标（月牙/电源/空心）与 ✓ 并排可见、颜色线宽与邻居一致；`null` 后回到普通圆点；ui-scale=1.5 下 ✓ 完整不裁切、框随缩放（18×18） |
 | S61 | START-19 | 后台任务起真 Claude 后，右键菜单点 Hibernate；随后刷新页面 | 终端出现灰色 `[Hibernated] stopped by you…`，任务行显月牙且 Claude 不复活；刷新后不自动拉起（仍是月牙），切走再切回打印 Resuming 并恢复 |
+| S62 | SET-19 | 设置 → State icons… 打开弹窗，给 hibernated 选预设字形 💤 并选一个颜色；刷新页面后再看；最后点 Restore defaults | 弹窗 10 行齐全（六行有字形输入）；改动后任务行月牙立即变 💤 且颜色生效，预览方块同步；刷新后仍是 💤（localStorage 持久）；Restore defaults 后回内置月牙，`#state-icons-custom` 元素被移除 |

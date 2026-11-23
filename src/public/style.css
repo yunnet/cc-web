@@ -6664,3 +6664,56 @@ button.usage-acct { cursor: pointer; }
     font-size: 13px;
     cursor: pointer;
 }
+
+/* ---------------------------------------------------------------------------
+   State icon customizer (#stateIconsModal, SET-19). One row per task-row
+   state; the preview is the STOCK renderer itself — the host is a
+   .session-tab so every mark rule the customizer overrides (stock or injected) applies to it,
+   including any runtime overrides the customizer has injected.
+   --------------------------------------------------------------------------- */
+.state-icon-host {
+    /* Neutralize the row chrome; keep the icon rules. */
+    background: none;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+    min-width: 0;
+    max-width: none;
+    border-radius: 0;
+    display: inline-flex;
+    align-items: center;
+    cursor: default;
+}
+
+.state-icon-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 7px 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.state-icon-row:last-child { border-bottom: none; }
+
+.state-icon-label {
+    flex: 1;
+    color: var(--text-primary);
+}
+
+.state-icon-glyph {
+    width: 4em;
+    text-align: center;
+}
+
+.state-icon-preset {
+    min-width: 28px;
+    padding: 2px 4px;
+    font-size: calc(12px * var(--ui-scale, 1));
+    line-height: 1.4;
+}
+
+.state-icon-color {
+    width: 34px;
+    height: 26px;
+    padding: 2px;
+}
