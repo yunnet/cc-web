@@ -239,6 +239,10 @@ class ClaudeCodeWebInterface {
                         aria-label="Send the Right arrow key">
                     <span class="fab-key fab-key-glyph">\u2192</span>
                 </button>
+                <button id="reloadBtn" class="reload-btn" type="button"
+                        title="Reload the page" aria-label="Reload the page">
+                    <span class="fab-key fab-key-glyph">\u21bb</span>
+                </button>
             `;
             document.body.appendChild(modeSwitcher);
             this._fabPos = this.loadFabPosition();
@@ -259,6 +263,11 @@ class ClaudeCodeWebInterface {
             // Add event listener for the newline button
             document.getElementById('rightBtn').addEventListener('click', () => {
                 this.sendRightArrow();
+            });
+
+            // Add event listener for the reload button
+            document.getElementById('reloadBtn').addEventListener('click', () => {
+                this.reloadPage();
             });
         }
     }
@@ -442,6 +451,25 @@ class ClaudeCodeWebInterface {
                 btn.classList.remove('pressed');
             }, 200);
         }
+    }
+
+    // A page reload, like the browser's own refresh button — which a phone
+    // (and a PWA added to the home screen) does not have. The symptom it
+    // exists for: after a dropped network the active tab's own socket is
+    // dead and only rejoins on a tab switch (see joinSession), so typing
+    // goes nowhere. A reload reconnects every socket and replays the
+    // server's buffer; the PTY keeps running server-side, so nothing is
+    // lost. The glyph is U+21BB — what a browser's reload key cap shows,
+    // the same reasoning that put U+2192 on the arrow key.
+    reloadPage() {
+        const btn = document.getElementById('reloadBtn');
+        if (btn) {
+            btn.classList.add('pressed');
+            setTimeout(() => {
+                btn.classList.remove('pressed');
+            }, 200);
+        }
+        location.reload();
     }
 
     sendEscape() {
@@ -2128,7 +2156,9 @@ class ClaudeCodeWebInterface {
                 // The server stopped an idle Claude to free memory (hibernation.js).
                 // Say so in that task's own terminal, quietly: no Start prompt,
                 // no error mark. Coming back to the tab resumes it (showSession).
-                const hid = (view && view.sessionId) || message.sessionId;
+                // message.sessionId is the server-authoritative target — the
+                // view guess can name whatever tab is on screen (2026-11-24).
+                const hid = message.sessionId || (view && view.sessionId) || this.currentClaudeSessionId;
                 if (view) view.hibernated = true;
                 if (this.sessionTabManager && hid) {
                     this.sessionTabManager.setTabWorking(hid, false);

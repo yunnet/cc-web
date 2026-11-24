@@ -73,7 +73,7 @@ describe('tabs show Claude working', function () {
     // The pace is tunable, but the two layers must share it: different
     // durations put the solid half and the boundary out of step.
     assert.strictEqual(half[1], edge[1], 'both layers turn at the same pace');
-    assert.ok(/@keyframes tab-ball-edge \{[\s\S]*?25% \{ width: 100%; background: currentColor;[\s\S]*?75% \{ width: 100%; background: var\(--ball-hollow\)/.test(CSS), 'solid then light, a full sweep each half turn');
+    assert.ok(/@keyframes tab-ball-edge \{[\s\S]*?25% \{ width: 140%; background: currentColor;[\s\S]*?75% \{ width: 140%; background: var\(--ball-hollow\)/.test(CSS), 'solid then light, a full sweep each half turn — and the boundary OVERSHOOTS at the flip instants (user 2026-11-24: 「转动有缺口」— a 100% ellipse only ever equals the circle, so one frame of jitter bared a corner once the two sides went high-contrast; 140% is clipped by the box overflow)');
     // The light side is a real near-white ball now (user 2026-11-23 「实球和
     // 白球」); the currentColor ring carries the shape on a light row.
     assert.ok(/--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/.test(CSS));

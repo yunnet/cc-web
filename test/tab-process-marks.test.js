@@ -114,12 +114,17 @@ describe('process-state marks (review pass, 2026-11-20)', function () {
       'splits.js claude_started must clear the process marks — a pane resume is a resume');
   });
 
-  it('the dead marks beat unread (!important on their background)', function () {
+  it('the dead marks beat unread (!important on background AND the ring)', function () {
+    // User 2026-11-24: 「点Hibernate以后，会话字段还是蓝色」— a task that was
+    // RUNNING when hibernated gains unread's ring, and unread's box-shadow is
+    // !important: a plain `box-shadow: none` loses, and the moon wore a blue
+    // halo. Both properties must carry !important.
     const css = read('src', 'public', 'style.css');
     for (const attr of ['data-hibernated', 'data-stopped', 'data-fresh']) {
       const m = new RegExp(`^\\.session-tab\\[${attr}\\] \\.tab-status::before \\{([\\s\\S]*?)^\\}`, 'm').exec(css);
       assert.ok(m, `${attr} ::before rule is gone — this guard is measuring nothing`);
       assert.match(m[1], /background-color:[^;]*!important/, `${attr} must out-rank unread's !important accent`);
+      assert.match(m[1], /box-shadow:[^;]*!important/, `${attr} must out-rank unread's !important ring`);
     }
   });
 });

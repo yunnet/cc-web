@@ -135,3 +135,19 @@ describe('manual hibernate truly sleeps (user 2026-11-20)', function () {
     assert.match(body, /type: 'hibernate'/);
   });
 });
+
+describe('claude_hibernated resolves the target from the message first (2026-11-24)', function () {
+  const fs = require('fs');
+  const path = require('path');
+  const SRC = fs.readFileSync(path.join(__dirname, '..', 'src', 'public', 'app.js'), 'utf8');
+  const code = (s) => s.replace(/^\s*\/\/.*$/gm, '');
+
+  it('message.sessionId outranks the view guess', function () {
+    const at = SRC.indexOf("case 'claude_hibernated'");
+    assert.ok(at > 0, 'the case moved; update this test');
+    const body = code(SRC.slice(at, SRC.indexOf("case '", at + 10)));
+    const m = /const hid = ([^;]+);/.exec(body);
+    assert.ok(m, 'the hid line is gone — this guard is measuring nothing');
+    assert.match(m[1], /^message\.sessionId \|\|/, `hid must start with message.sessionId (server-authoritative), got: ${m[1]}`);
+  });
+});

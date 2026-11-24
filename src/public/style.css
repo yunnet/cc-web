@@ -3165,17 +3165,19 @@ pre, code {
        (min-width: 1025px) {
     .mode-switcher { display: flex; }
     .mode-switcher .mode-switcher-btn,
-    .mode-switcher .right-btn { display: none; }
+    .mode-switcher .right-btn,
+    .mode-switcher .reload-btn { display: none; }
 }
 
-/* The three floating buttons send keystrokes, so they are drawn as key caps:
-   a neutral raised surface, a hairline, a 2px lower lip. Colour is reserved
-   for meaning — a thin ring tells them apart (red ESC, green MODE, blue →).
-   ESC's ring was grey until the user asked for red (2026-11-09); its text
-   still turns red only under the pointer. */
+/* The four floating buttons — three send keystrokes, so they are drawn as key
+   caps: a neutral raised surface, a hairline, a 2px lower lip. Colour is
+   reserved for meaning — a thin ring tells them apart (red ESC, green MODE,
+   blue →, amber reload). ESC's ring was grey until the user asked for red
+   (2026-11-09); its text still turns red only under the pointer. */
 .mode-switcher-btn,
 .escape-btn,
-.right-btn {
+.right-btn,
+.reload-btn {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -3201,6 +3203,15 @@ pre, code {
     border-color: var(--accent);
 }
 
+/* The reload key is the one of the four that acts on the page rather than
+   sending a keystroke, and the only one hidden on the desktop (a desktop
+   browser has its own reload button and the network does not silently kill
+   the tab's socket). Amber is the remaining semantic ring colour, so the
+   four stay told apart at a glance. */
+.reload-btn {
+    border-color: var(--warning);
+}
+
 .escape-btn {
     border-color: var(--error);
 }
@@ -3221,15 +3232,17 @@ pre, code {
     color: var(--error);
 }
 
-/* Press: a small scale down, the same for all three. `.pressed` and
+/* Press: a small scale down, the same for all four. `.pressed` and
    `.switching` are still set from JS for the tap feedback on touch, where
    :active is too brief to see. */
 .mode-switcher-btn:active,
 .escape-btn:active,
 .right-btn:active,
+.reload-btn:active,
 .mode-switcher-btn.switching,
 .escape-btn.pressed,
-.right-btn.pressed {
+.right-btn.pressed,
+.reload-btn.pressed {
     transform: scale(0.96);
 }
 
@@ -3237,7 +3250,8 @@ pre, code {
    Esc and mode-cycling have no honest glyph. The Right arrow key does — U+2192
    is what its key cap shows, the same as the words are. (It replaced a
    line-break key, U+21B5, at the user's request: their phone keyboard's own
-   arrow key is broken.) */
+   arrow key is broken.) The reload key (U+21BB) is drawn for the same reason:
+   it is what every browser's reload key cap shows. */
 
 /* A single glyph at the word size looks like a typo next to ESC and MODE, which
    fill their caps with four characters. Size it to occupy the cap the way they
@@ -4260,7 +4274,7 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     position: absolute;
     right: 1px;
     width: 14px;
-    height: 5px; /* one ladder pitch tall: dense ladders cannot stack targets */
+    height: 15px; /* one ladder pitch tall (15px since 2026-11-24): dense ladders cannot stack targets */
     padding: 0;
     background: none;
     border: none;
@@ -4268,9 +4282,9 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     cursor: pointer;
 }
 
-/* The tick: 3px of bar in the 5px pitch (user 2026-11-20 「5px纵向等距」),
-   keeping the 2026-10-29 ask's spirit — plainly visible from across the
-   room, now as a regular ladder rather than lone 4px bars. */
+/* The tick: 3px of bar in the 15px pitch (2026-11-24 「间距使用15px」, the
+   2026-11-20 ask's bar size kept), keeping the 2026-10-29 ask's spirit —
+   plainly visible from across the room, as a regular ladder. */
 .turn-mark::after {
     content: '';
     display: block;
@@ -4631,10 +4645,16 @@ body.overlay-open .settings-modal       { z-index: 5004; }
 
 @keyframes tab-ball-edge {
     0% { width: 0; background: currentColor; animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
-    25% { width: 100%; background: currentColor; animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    /* 140%, not 100%: at the flip instants the boundary must genuinely COVER
+       the ball while ::before jumps sides. A 100% ellipse only ever EQUALS
+       the circle, so one frame of width jitter bared a corner — invisible
+       with the old near-background hollow, a visible notch since the two
+       sides went white-vs-primary (user 2026-11-24: 「转动有缺口」). The
+       overshoot is clipped by the box's overflow: hidden. */
+    25% { width: 140%; background: currentColor; animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
     49.9% { width: 0; background: currentColor; }
     50% { width: 0; background: var(--ball-hollow); animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1); }
-    75% { width: 100%; background: var(--ball-hollow); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
+    75% { width: 140%; background: var(--ball-hollow); animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0); }
     100% { width: 0; background: var(--ball-hollow); }
 }
 
@@ -4750,9 +4770,11 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     height: 10px;
     /* !important: unread's accent is !important, and a dead mark outranks it. */
     background-color: var(--text-secondary) !important;
+    /* !important too: unread's RING is !important — a plain `none` loses and
+       the moon wore a blue halo (user 2026-11-24: 「点Hibernate以后还是蓝色」). */
+    box-shadow: none !important;
     transition: none;
     animation: none !important;
-    box-shadow: none;
 }
 
 .session-tab[data-hibernated] .tab-status::after {
@@ -4785,9 +4807,10 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     background-color: transparent !important;
     border: 1.5px solid currentColor;
     border-top-color: transparent;
+    /* !important too: unread's ring would otherwise halo the power symbol. */
+    box-shadow: none !important;
     transition: none;
     animation: none !important;
-    box-shadow: none;
 }
 
 .session-tab[data-stopped] .tab-status::after {
@@ -4813,9 +4836,10 @@ body.overlay-open .settings-modal       { z-index: 5004; }
     background-color: transparent !important;
     border: 1.5px solid currentColor;
     opacity: 0.7;
+    /* !important too: unread's ring would otherwise halo the hollow circle. */
+    box-shadow: none !important;
     transition: none;
     animation: none !important;
-    box-shadow: none;
 }
 
 
