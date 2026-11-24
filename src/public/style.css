@@ -4627,11 +4627,16 @@ body.overlay-open .settings-modal       { z-index: 5004; }
 .session-tab[data-working] .tab-status::after {
     content: '';
     position: absolute;
-    top: 0;
-    bottom: 0;
+    /* Height overshoots like the width does (user 2026-11-24, 175% zoom:
+       「转到实体时露白」). With top:0/bottom:0 the ellipse was exactly as
+       tall as the ball — the circle's top and bottom poles lay ON its edge,
+       tangent instead of covered, and zoomed antialiasing bared the bottom
+       one at the flip. 140% both axes, clipped by the box's overflow. */
+    top: 50%;
+    height: 140%;
     left: 50%;
     width: 0;
-    transform: translateX(-50%);
+    transform: translate(-50%, -50%);
     border-radius: 50%;
     animation: tab-ball-edge 1.6s infinite;
 }

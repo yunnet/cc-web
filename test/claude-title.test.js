@@ -445,3 +445,22 @@ describe('tab finished by the Stop hook', function () {
     assert.strictEqual(notes.length, 1, 'only the approval notification');
   });
 });
+
+describe('ball boundary overshoots BOTH axes (user 2026-11-24: 175% zoom, 「转到实体时露白」)', function () {
+  const fs2 = require('fs');
+  const path2 = require('path');
+  const CSS2 = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'public', 'style.css'), 'utf8');
+  const rule = /^\.session-tab\[data-working\] \.tab-status::after \{([\s\S]*?)^\}/m.exec(CSS2);
+
+  it('the ::after rule is still where the guard measures', function () {
+    assert.ok(rule, 'the boundary rule moved; update this test');
+  });
+
+  it('height overshoots too — the circle must be covered, not tangent', function () {
+    // width 140% alone left the top/bottom POLES exactly ON the ellipse edge:
+    // tangent, not covered, and zoom antialiasing bared the bottom one.
+    assert.match(rule[1], /height: 140%/);
+    assert.match(rule[1], /transform: translate\(-50%, -50%\)/);
+    assert.ok(!/\bbottom: 0\b/.test(rule[1]), 'bottom:0 pins the height to exactly 100% — the tangent');
+  });
+});
