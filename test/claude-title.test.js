@@ -65,17 +65,25 @@ describe('tabs show Claude working', function () {
     assert.ok(/prefers-reduced-motion: reduce\)[\s\S]{0,120}data-working\][\s\S]{0,60}animation: none/.test(CSS), 'still ball, no spin, for reduced motion');
     // A sphere turning about the line between its halves (the user's call,
     // 2026-09-23): moon phases — solid left, all solid, solid right, all
-    // light — from a solid half and a sine-shaped boundary ellipse.
-    const half = /\.session-tab\[data-working\] \.tab-status::before \{[\s\S]*?animation: tab-ball-half ([\d.]+)s/.exec(CSS);
-    const edge = /\.session-tab\[data-working\] \.tab-status::after \{[\s\S]*?border-radius: 50%;[\s\S]*?animation: tab-ball-edge ([\d.]+)s/.exec(CSS);
-    assert.ok(half, 'the solid half');
-    assert.ok(edge, 'the boundary ellipse');
-    // The pace is tunable, but the two layers must share it: different
-    // durations put the solid half and the boundary out of step.
-    assert.strictEqual(half[1], edge[1], 'both layers turn at the same pace');
-    assert.ok(/@keyframes tab-ball-edge \{[\s\S]*?25% \{ width: 140%; background: currentColor;[\s\S]*?75% \{ width: 140%; background: var\(--ball-hollow\)/.test(CSS), 'solid then light, a full sweep each half turn — and the boundary OVERSHOOTS at the flip instants (user 2026-11-24: 「转动有缺口」— a 100% ellipse only ever equals the circle, so one frame of jitter bared a corner once the two sides went high-contrast; 140% is clipped by the box overflow)');
-    // The light side is a real near-white ball now (user 2026-11-23 「实球和
-    // 白球」); the currentColor ring carries the shape on a light row.
+    // light. Rewritten as ONE conic-gradient (user 2026-11-24, after three
+    // rounds of sub-pixel leaks at 175% zoom: 「转到实体时漏光」): the old
+    // two-pseudo-layer choreography depended on a boundary ellipse covering
+    // the ball exactly at the half-layer's jump, and antialiased layer edges
+    // kept baring slivers at high zoom. A single gradient has one edge.
+    assert.ok(!/tab-ball-half|tab-ball-edge/.test(CSS), 'the layer choreography is gone');
+    assert.ok(!/data-working\] \.tab-status::before/.test(CSS), 'no solid-half pseudo layer');
+    for (const prop of ['--ball-c', '--ball-w']) {
+      assert.ok(new RegExp(`@property ${prop}[\\s\\S]{0,120}?syntax: '<number>'`).test(CSS), `${prop} registered for animation`);
+    }
+    const ball = /\.session-tab\[data-working\] \.tab-status \{([\s\S]*?)^\}/m.exec(CSS);
+    assert.ok(ball, 'the ball rule');
+    assert.match(ball[1], /conic-gradient\(/);
+    assert.match(ball[1], /var\(--ball-hollow\)/);
+    const pace = /animation: ball-turn-c ([\d.]+)s linear infinite, ball-turn-w ([\d.]+)s/.exec(ball[1]);
+    assert.ok(pace, 'the two angles animate');
+    assert.strictEqual(pace[1], pace[2], 'centre and width share the pace');
+    // The light side is a real near-white ball (user 2026-11-23 「实球和白球」);
+    // the currentColor ring carries the shape on a light row.
     assert.ok(/--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/.test(CSS));
   });
 
@@ -446,21 +454,3 @@ describe('tab finished by the Stop hook', function () {
   });
 });
 
-describe('ball boundary overshoots BOTH axes (user 2026-11-24: 175% zoom, 「转到实体时露白」)', function () {
-  const fs2 = require('fs');
-  const path2 = require('path');
-  const CSS2 = fs2.readFileSync(path2.join(__dirname, '..', 'src', 'public', 'style.css'), 'utf8');
-  const rule = /^\.session-tab\[data-working\] \.tab-status::after \{([\s\S]*?)^\}/m.exec(CSS2);
-
-  it('the ::after rule is still where the guard measures', function () {
-    assert.ok(rule, 'the boundary rule moved; update this test');
-  });
-
-  it('height overshoots too — the circle must be covered, not tangent', function () {
-    // width 140% alone left the top/bottom POLES exactly ON the ellipse edge:
-    // tangent, not covered, and zoom antialiasing bared the bottom one.
-    assert.match(rule[1], /height: 140%/);
-    assert.match(rule[1], /transform: translate\(-50%, -50%\)/);
-    assert.ok(!/\bbottom: 0\b/.test(rule[1]), 'bottom:0 pins the height to exactly 100% — the tangent');
-  });
-});
