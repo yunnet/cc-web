@@ -161,6 +161,14 @@
   applies from the next start.
 
 ### Changed
+- **Space's Show more reveals everything in one click** (SPACE-10). The
+  row used to step +5 per click (remaining ≤ 5 expanded all), so 12 hidden
+  tasks took three clicks to see; one click now shows every hidden task
+  and the row turns into Show less, which resets (user 2026-11-25:
+  「点击功能展开所有会话」). Fixes a live bug the browser e2e caught on the
+  way: the disabled-when-idle rule also disabled Show less on a fully
+  expanded list, so collapse was impossible — the row is inert only when
+  nothing is hidden AND nothing to collapse.
 - **One instance manager: `scripts/ccw`.** `scripts/ccweb.sh` is folded into
   `ccw` and deleted. A bare port (`ccw start 32354`) runs this checkout with
   token-<port>/data-<port>/<port>.log; CCWEB_REMOTE ssh hand-off and

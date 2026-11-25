@@ -113,13 +113,34 @@ describe('search hits carry the process marks (2026-11-25)', function () {
   });
 });
 
+describe('Show more expands everything in one click (user 2026-11-25)', function () {
+  it('the .space-more click covers the whole list, not +5', function () {
+    // The old handler stepped +5 per click (remaining <= 5 ? remaining : 5),
+    // so 12 hidden tasks took three clicks to see. The user wants one click
+    // to reveal every hidden task; Show less then resets.
+    const body = methodSrc(SPACES, 'moreRowFor');
+    assert.match(body, /_watermarks\.set\(id, count\)/, 'one click sets the watermark to the full count');
+    assert.doesNotMatch(body, /remaining <= 5/, 'the +5 stepper is gone');
+  });
+});
+
 describe('every space has the row, disabled when nothing is hidden (user 2026-11-25)', function () {
   it('applyWatermarks keeps the row for a short list instead of removing it', function () {
     const body = methodSrc(SPACES, 'applyWatermarks');
-    // Nothing hidden -> disabled, not removed; only an EMPTY group drops it.
-    assert.match(body, /moreRow\.disabled = wanted >= rows\.length/, 'disabled exactly when nothing is hidden');
+    // Nothing hidden AND nothing to collapse -> disabled, not removed; only an
+    // EMPTY group drops it. A fully expanded list must stay CLICKABLE as Show
+    // less — the first idle rule disabled it there and collapse died (e2e).
+    assert.match(body, /moreRow\.disabled = wanted >= rows\.length && wanted <= SpacesSidebar\.WATERMARK_DEFAULT/, 'inert exactly when idle: nothing hidden, nothing to collapse');
     const removes = [...body.matchAll(/moreRow\.remove\(\)/g)].length;
     assert.strictEqual(removes, 1, 'exactly one remove path — the empty group');
     assert.match(body, /rows\.length === 0\) \{ moreRow\.remove\(\); continue; \}/, 'and it is the empty group');
+  });
+
+  it('the expanded list labels the row Show less, clickable', function () {
+    const body = methodSrc(SPACES, 'applyWatermarks');
+    // 'Show less' is only ever written when wanted > default, and the disabled
+    // condition above only fires when wanted <= default — the two states can
+    // never overlap, which is the whole fix.
+    assert.match(body, /moreRow\.textContent = wanted > SpacesSidebar\.WATERMARK_DEFAULT \? 'Show less' : 'Show more'/, 'Show less on the expanded branch');
   });
 });

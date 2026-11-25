@@ -1322,8 +1322,11 @@ class SpacesSidebar {
             // Every non-empty group carries the row (user 2026-11-25: 「按理
             // 每个空间下都有这个」) — disabled and count-free when nothing is
             // hidden, so it never offers a dead click. Only an EMPTY group
-            // drops it (no list, no "more").
-            moreRow.disabled = wanted >= rows.length;
+            // drops it (no list, no "more"). Inert means nothing hidden AND
+            // nothing to collapse: a fully expanded list must keep the row
+            // CLICKABLE as Show less, or the collapse would be impossible
+            // (e2e 2026-11-25: the idle rule caught the expanded state too).
+            moreRow.disabled = wanted >= rows.length && wanted <= SpacesSidebar.WATERMARK_DEFAULT;
             if (wanted >= rows.length) {
                 moreRow.textContent = wanted > SpacesSidebar.WATERMARK_DEFAULT ? 'Show less' : 'Show more';
             } else {
@@ -1349,8 +1352,9 @@ class SpacesSidebar {
                 if (current >= count) {
                     this._watermarks.delete(id);           // 收起 resets
                 } else {
-                    const remaining = count - current;
-                    this._watermarks.set(id, current + (remaining <= 5 ? remaining : 5));
+                    // One click reveals every hidden task (user 2026-11-25:
+                    // 「点击功能展开所有会话」，替代此前每次 +5); Show less resets.
+                    this._watermarks.set(id, count);
                 }
                 this.applyWatermarks();
             });
