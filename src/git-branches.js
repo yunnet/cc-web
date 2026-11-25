@@ -347,8 +347,14 @@ async function pullRepo(repoPath) {
   // the safe thing: a fast-forward that would overwrite a local change (tracked
   // or untracked) aborts before touching anything, and one that would not just
   // carries the change along. So git decides, and a refusal names the files.
+  // pull.rebase=false is pinned, not inherited: a user who pulls by rebase
+  // globally (~/.gitconfig pull.rebase=true) would otherwise see every pull
+  // with unstaged changes die as "cannot pull with rebase: You have unstaged
+  // changes" (e2e 2026-11-25, macOS) instead of the fast-forward this panel
+  // promises — merge semantics are what the refusal messages below classify.
   const before = readHead(repoPath);
-  const { error, out, timedOut } = await runNetworkGit(repoPath, ['pull', '--ff-only']);
+  const { error, out, timedOut } = await runNetworkGit(repoPath,
+    ['-c', 'pull.rebase=false', 'pull', '--ff-only']);
   if (timedOut) {
     return { ok: false, reason: 'timeout', message: `no response after ${PULL_TIMEOUT_MS / 1000}s` };
   }
