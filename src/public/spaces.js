@@ -606,10 +606,16 @@ class SpacesSidebar {
                 const tabEl = tabs.tabs.get(sessionId);
                 const dotCls = tabEl ? ((tabEl.querySelector('.tab-status')?.className || '').replace('tab-status', '').trim()) : '';
                 row.innerHTML = `
-                    <span class="tab-status ${dotCls}"></span>
+                    <span class="session-tab state-icon-host"><span class="tab-status ${dotCls}"></span></span>
                     <span class="search-hit-name">${escapeHtml(name)}</span>
                     <span class="search-hit-space">${escapeHtml(spaceName)}</span>
                 `;
+                // The dot's shape comes from the mark rules, which are scoped
+                // to .session-tab[data-x] .tab-status — the neutral host above
+                // carries the mark ATTRIBUTES, the dot the status class — or a
+                // folded hibernated/stopped task reads as a plain blue dot
+                // here (2026-11-25).
+                this.copyTabMarks(tabEl, row.querySelector('.state-icon-host'));
                 row.addEventListener('click', () => this.openSearchHit(sessionId, spaceId));
                 box.appendChild(row);
             }
@@ -1397,9 +1403,16 @@ class SpacesSidebar {
         if (dot && tab) {
             const source = tab.querySelector('.tab-status');
             if (source) dot.className = `crumb-dot ${source.className.replace('tab-status', '').trim()}`;
-            ['data-working', 'data-done', 'data-awaiting', 'data-hibernated', 'data-stopped', 'data-fresh'].forEach(attr => {
-                if (tab.hasAttribute(attr)) dot.setAttribute(attr, ''); else dot.removeAttribute(attr);
-            });
+            this.copyTabMarks(tab, dot);
+        }
+    }
+
+    // One copy list, two readers: the breadcrumb dot and the search-hit dot.
+    copyTabMarks(tabEl, dotEl) {
+        if (!tabEl || !dotEl) return;
+        for (const attr of ['data-working', 'data-done', 'data-awaiting', 'data-hibernated', 'data-stopped', 'data-fresh']) {
+            if (tabEl.hasAttribute(attr)) dotEl.setAttribute(attr, '');
+            else dotEl.removeAttribute(attr);
         }
     }
 

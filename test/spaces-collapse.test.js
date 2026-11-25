@@ -95,3 +95,20 @@ describe('folding resets the watermark NOW (2026-11-25)', function () {
     assert.match(body, /applyWatermarks\(\)/, 'fold/unfold must recompute the rows immediately');
   });
 });
+
+describe('search hits carry the process marks (2026-11-25)', function () {
+  it('renderSearchResults copies the marks onto the hit row dot', function () {
+    // The hit row built its dot from the tab's className only — the
+    // data-hibernated/stopped/fresh attributes never crossed, so a folded
+    // hibernated task searched up as a plain blue dot.
+    const body = methodSrc(SPACES, 'renderSearchResults');
+    assert.match(body, /copyTabMarks\(/, 'marks cross via the shared copyTabMarks');
+    const helper = methodSrc(SPACES, 'copyTabMarks');
+    assert.match(helper, /data-hibernated/, 'and the list includes the process marks');
+  });
+
+  it('the hit dot rides the stock icon CSS through a neutral host', function () {
+    const body = methodSrc(SPACES, 'renderSearchResults');
+    assert.match(body, /state-icon-host/, 'marks CSS is scoped to .session-tab — reuse the neutral host');
+  });
+});
