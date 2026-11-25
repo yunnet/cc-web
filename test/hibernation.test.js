@@ -73,7 +73,15 @@ describe('hibernation policy', function () {
       assert.strictEqual(hibernation.configFromEnv().idleMs, 60 * MIN);
       assert.strictEqual(hibernation.configFromEnv().maxRunning, 6);
     } finally {
-      process.env = saved;
+      // Restore the two touched vars ONE BY ONE. `process.env = saved` swaps
+      // the whole object, which desyncs the JS copy from the C environ on
+      // this Node: os.homedir() keeps answering the pre-test HOME, so later
+      // files' HOME redirects (skills-read) silently read the real ~/.claude
+      // — five full-suite-only failures (2026-11-25).
+      for (const name of ['CCW_HIBERNATE_IDLE_MIN', 'CCW_MAX_RUNNING_CLAUDE']) {
+        if (saved[name] === undefined) delete process.env[name];
+        else process.env[name] = saved[name];
+      }
     }
   });
 });
