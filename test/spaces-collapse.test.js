@@ -86,3 +86,12 @@ describe('space group head is wired once (user 2026-11-24)', function () {
     assert.deepStrictEqual(calls.menus, [['s1', 5, 6]], 'menu must open on the live space object');
   });
 });
+
+describe('folding resets the watermark NOW (2026-11-25)', function () {
+  it('setCollapsed re-applies watermarks — the reset must materialize', function () {
+    // The old body deleted the map entry but never re-ran applyWatermarks,
+    // so unfolding showed the stale expanded rows until some other refresh.
+    const body = methodSrc(SPACES, 'setCollapsed');
+    assert.match(body, /applyWatermarks\(\)/, 'fold/unfold must recompute the rows immediately');
+  });
+});

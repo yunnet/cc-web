@@ -119,8 +119,11 @@ class SpacesSidebar {
         const group = this.tree()?.querySelector(`.space-group[data-space="${cssEscape(id)}"]`);
         group?.classList.toggle('collapsed', collapsed);
         // Folding resets the group's watermark (DSH: a reset watermark still
-        // covers the interesting rows — applyWatermarks recomputes).
+        // covers the interesting rows — applyWatermarks recomputes). Run it
+        // HERE: nothing else does at unfold time, and the rows kept their
+        // stale expanded state until the next unrelated refresh (2026-11-25).
         if (collapsed) this._watermarks.delete(id);
+        this.applyWatermarks();
         this.saveState();
     }
 
