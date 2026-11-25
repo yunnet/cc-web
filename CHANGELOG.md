@@ -161,6 +161,14 @@
   applies from the next start.
 
 ### Changed
+- **The space watermark now spans every task, opened or not.** A space whose
+  sessions mostly exist only on the server (cgs-master: 3 tabs here, 18 on
+  the server) used to watermark the 3 and park Show more between them and
+  the dim rows; it now counts the dim rows too (SPACE-19), shows five of
+  everything by default, and Show more sits at the very bottom of the group,
+  below the dim rows. One click still expands all of it, Show less resets
+  (user 2026-11-25: 「show more应该在cgs-master空间所有任务之下，默认只显示
+  5条会话」).
 - **Space's Show more reveals everything in one click** (SPACE-10). The
   row used to step +5 per click (remaining ≤ 5 expanded all), so 12 hidden
   tasks took three clicks to see; one click now shows every hidden task

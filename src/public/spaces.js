@@ -51,8 +51,11 @@ class SpacesSidebar {
     // every state change that crosses a display boundary.
     refresh() {
         this.orderAllGroups();
-        this.applyWatermarks();
         this.renderRemote();
+        // Watermarks run AFTER the dim rows exist: renderRemote rebuilds its
+        // box on change, and the fresh rows must be counted and hidden in the
+        // same pass, not one refresh late.
+        this.applyWatermarks();
         this.updateUngroupedVisibility();
         this.applyEmptyState();
         this.renderSearchResults();
@@ -1301,9 +1304,13 @@ class SpacesSidebar {
 
         for (const group of tree.querySelectorAll('.space-group')) {
             const id = group.dataset.space || '';
-            const tasksEl = group.querySelector('.space-tasks');
-            const rows = [...tasksEl.querySelectorAll('.session-tab')];
+            const rows = this.spaceRows(group);
             const moreRow = this.moreRowFor(group);
+            // Show more is the LAST thing in the group — below the dim rows
+            // too (user 2026-11-25: 「show more应该在cgs-master空间所有任务之
+            // 下」). renderRemote rebuilds its box after this row was first
+            // created, so re-anchor it to the group's end on every pass.
+            group.appendChild(moreRow);
 
             if (rows.length === 0) { moreRow.remove(); continue; }
 
@@ -1336,6 +1343,19 @@ class SpacesSidebar {
         }
     }
 
+    // Every row a space lists, in display order: the tasks opened on this
+    // device, then the dim "not open here" rows (SPACE-19) below them. The
+    // watermark and the Show more count both span the two — 3 opened tabs +
+    // 15 server-only sessions is a 18-row space that shows five (user
+    // 2026-11-25, cgs-master), not a 3-row space with the dim rows parked
+    // under the button.
+    spaceRows(group) {
+        return [
+            ...group.querySelectorAll('.space-tasks .session-tab'),
+            ...group.querySelectorAll('.space-remote .remote-task'),
+        ];
+    }
+
     // The per-group 显示更多 / 收起 row, created on demand right after the
     // task list.
     moreRowFor(group) {
@@ -1347,7 +1367,7 @@ class SpacesSidebar {
             group.querySelector('.space-tasks').after(el);
             el.addEventListener('click', () => {
                 const id = group.dataset.space || '';
-                const count = group.querySelectorAll('.space-tasks .session-tab').length;
+                const count = this.spaceRows(group).length;
                 const current = this._watermarks.get(id) || SpacesSidebar.WATERMARK_DEFAULT;
                 if (current >= count) {
                     this._watermarks.delete(id);           // 收起 resets

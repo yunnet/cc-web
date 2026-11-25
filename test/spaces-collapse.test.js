@@ -124,6 +124,40 @@ describe('Show more expands everything in one click (user 2026-11-25)', function
   });
 });
 
+describe('the watermark spans the dim rows too (user 2026-11-25)', function () {
+  it('applyWatermarks counts the remote rows with the opened ones', function () {
+    const body = methodSrc(SPACES, 'applyWatermarks');
+    // cgs-master: 3 tabs opened here, 15 sessions only on the server — the
+    // old code watermarked the 3 and parked Show more between them and the
+    // dim rows. The user wants five visible of ALL of them, Show more last.
+    assert.match(body, /spaceRows\(group\)/, 'rows come from the combined helper');
+    assert.match(body, /group\.appendChild\(moreRow\)/, 'Show more anchored to the group end, below the dim rows');
+  });
+
+  it('spaceRows gathers session tabs and remote rows in display order', function () {
+    const body = methodSrc(SPACES, 'spaceRows');
+    assert.match(body, /\.space-tasks \.session-tab/, 'opened tasks first');
+    assert.match(body, /\.space-remote \.remote-task/, 'then the dim rows');
+  });
+
+  it('the Show more click counts the remote rows too', function () {
+    const body = methodSrc(SPACES, 'moreRowFor');
+    assert.match(body, /spaceRows\(group\)/, 'expand-all spans opened + dim rows');
+    assert.doesNotMatch(body, /\.space-tasks \.session-tab'\)\.length/, 'no tasks-only count left');
+  });
+
+  it('refresh applies watermarks after the remote rows are rebuilt', function () {
+    const body = methodSrc(SPACES, 'refresh');
+    assert.ok(body.indexOf('renderRemote()') < body.indexOf('applyWatermarks()'),
+      'a freshly rebuilt remote list is watermarked in the same pass');
+  });
+
+  it('hidden dim rows leave the DOM like hidden tasks', function () {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'src', 'public', 'style.css'), 'utf8');
+    assert.match(css, /\.session-tab\.wm-hidden,\s*\.remote-task\.wm-hidden\s*\{[^}]*display:\s*none !important/, 'both row kinds hide');
+  });
+});
+
 describe('every space has the row, disabled when nothing is hidden (user 2026-11-25)', function () {
   it('applyWatermarks keeps the row for a short list instead of removing it', function () {
     const body = methodSrc(SPACES, 'applyWatermarks');

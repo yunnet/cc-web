@@ -599,8 +599,10 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
 }
 
 /* Watermark (DSH 渐显): rows past a group's watermark stay in the DOM but
-   out of sight; the 显示更多 / 收起 row closes each group. */
-.session-tab.wm-hidden {
+   out of sight; the 显示更多 / 收起 row closes each group. Dim rows
+   (SPACE-19) count toward the same watermark and hide the same way. */
+.session-tab.wm-hidden,
+.remote-task.wm-hidden {
     display: none !important;
 }
 
