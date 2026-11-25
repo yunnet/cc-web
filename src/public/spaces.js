@@ -1319,17 +1319,17 @@ class SpacesSidebar {
             this._watermarks.set(id, wanted);
 
             rows.forEach((row, i) => row.classList.toggle('wm-hidden', i >= wanted));
+            // Every non-empty group carries the row (user 2026-11-25: 「按理
+            // 每个空间下都有这个」) — disabled and count-free when nothing is
+            // hidden, so it never offers a dead click. Only an EMPTY group
+            // drops it (no list, no "more").
+            moreRow.disabled = wanted >= rows.length;
             if (wanted >= rows.length) {
-                if (wanted > SpacesSidebar.WATERMARK_DEFAULT) {
-                    moreRow.textContent = 'Show less';
-                    moreRow.hidden = false;
-                } else {
-                    moreRow.remove();
-                }
+                moreRow.textContent = wanted > SpacesSidebar.WATERMARK_DEFAULT ? 'Show less' : 'Show more';
             } else {
                 moreRow.textContent = `Show more (${rows.length - wanted} more)`;
-                moreRow.hidden = false;
             }
+            moreRow.hidden = false;
         }
     }
 

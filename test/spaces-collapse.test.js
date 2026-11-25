@@ -112,3 +112,14 @@ describe('search hits carry the process marks (2026-11-25)', function () {
     assert.match(body, /state-icon-host/, 'marks CSS is scoped to .session-tab — reuse the neutral host');
   });
 });
+
+describe('every space has the row, disabled when nothing is hidden (user 2026-11-25)', function () {
+  it('applyWatermarks keeps the row for a short list instead of removing it', function () {
+    const body = methodSrc(SPACES, 'applyWatermarks');
+    // Nothing hidden -> disabled, not removed; only an EMPTY group drops it.
+    assert.match(body, /moreRow\.disabled = wanted >= rows\.length/, 'disabled exactly when nothing is hidden');
+    const removes = [...body.matchAll(/moreRow\.remove\(\)/g)].length;
+    assert.strictEqual(removes, 1, 'exactly one remove path — the empty group');
+    assert.match(body, /rows\.length === 0\) \{ moreRow\.remove\(\); continue; \}/, 'and it is the empty group');
+  });
+});

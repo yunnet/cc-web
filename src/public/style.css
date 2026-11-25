@@ -623,6 +623,18 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
     background: var(--bg-tertiary);
 }
 
+/* Nothing to expand (user 2026-11-25 「按理每个空间下都有这个」): the row stays
+   on every space but reads inert — dimmer, no hand, no hover lift. */
+.space-more:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+.space-more:disabled:hover {
+    color: var(--text-secondary);
+    background: none;
+}
+
 /* An expanded space with no tasks at all: a quiet （空）, not a blank gap. */
 .space-tasks:empty {
     padding: 2px 0 2px 14px;
