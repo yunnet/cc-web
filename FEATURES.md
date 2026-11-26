@@ -62,7 +62,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TERM-44 | 协商出的 PTY 尺寸与当前相同时不重新下发（一台设备重连不会让其他设备整屏重绘）；非法尺寸直接忽略 | 手工 | `test/pty-size-negotiation.test.js` |
 | TERM-45 | 回放用的字节预算与落盘用的是同一个（都是会话所有者自己的历史保留量）：最新的一段即使单独超预算也一定保留，最后一屏不会丢 | 手工 | `test/scrollback-setting.test.js` |
 | TERM-46 | WebSocket 收到解析不了的消息时只回一条错误，不断线 | 手工 | — |
-| TERM-48 | **回合轨道**：终端右缘透明轨道，每个提交过的问题一枚刻度——**等距刻度梯**：以轨道半高为基线、每 5px 一档纵向等距、刻度过密挤不下时按轨道高度收窄间距（用户 2026-11-20：「以高度1/2为基线，5px纵向等距显示」，替代旧的按缓冲区比例铺点）；点击刻度跳行；**悬停轨道弹出提问列表**——全部提问成行、当前视野所在提问高亮并在列表居中（点行跳转、移开自动收起、列表内悬停不收）；「当前」= 视口中线以上最近的提问。**锚点即终端**：TUI 把每个提问渲染成 `❯ `/`> ` 开头的行，轨道直接扫缓冲取这些行——不存在匹配失败（首版对照转录清单匹配，在老回合已被输出缓冲裁掉的长会话上全数落空，实测 4.7MB 会话 0 锚点，改为扫行后同会话 3 锚点）；重复渲染的同一问只留最后一处；终端区 ≤900px 隐藏；触屏加宽命中区。**诚实限制**：刷新后不在重建缓冲内的老提问无刻度；进行中回合不出刻度 | `file:src/public/turn-rail.js` | `test/turn-rail.test.js` |
+| TERM-48 | **回合轨道**：终端右缘透明轨道，每个提交过的问题一枚刻度——**等距刻度梯**：以轨道半高为基线、每 15px 一档纵向等距、刻度过密挤不下时按轨道高度收窄间距（用户 2026-11-20：「以高度1/2为基线，纵向等距显示」；2026-11-24：「上下间距太小了，使用15px」，替代旧的按缓冲区比例铺点）；点击刻度跳行；**悬停轨道弹出提问列表**——全部提问成行、当前视野所在提问高亮并在列表居中（点行跳转、移开自动收起、列表内悬停不收）；「当前」= 视口中线以上最近的提问。**锚点即终端**：TUI 把每个提问渲染成 `❯ `/`> ` 开头的行，轨道直接扫缓冲取这些行——不存在匹配失败（首版对照转录清单匹配，在老回合已被输出缓冲裁掉的长会话上全数落空，实测 4.7MB 会话 0 锚点，改为扫行后同会话 3 锚点）；重复渲染的同一问只留最后一处；终端区 ≤900px 隐藏；触屏加宽命中区。**诚实限制**：刷新后不在重建缓冲内的老提问无刻度；进行中回合不出刻度 | `file:src/public/turn-rail.js` | `test/turn-rail.test.js` |
 | TERM-49 | 会话提问清单接口 `GET /api/sessions/:id/prompts`（只限自己的会话，别人的返回 404）：按序返回该会话转录（在 `~/.claude` 里，所有用户共用）里的真实用户提问（每条 ≤200 字单行 + 时间戳；过滤命令/系统包装、tool_result、子代理与 meta 记录——与 extractTitle 同一过滤）；**增量解析**——每文件缓存 {offset, prompts} 只读上次之后的完整行（首读全量、之后只读新增；半行写跨界续读；文件变小视为同 id 新对话重置），长会话结尾全是工具链也能拿到全部提问；无转录/非法 id/未知目录返回空清单不抛错；符号链接目录按真实路径回退 | `route:GET /api/sessions/:sessionId/prompts` | `test/claude-history.test.js` |
 ## 标签页与标签标记
 
@@ -120,6 +120,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | SPACE-20 | **空间排序**（用户 2026-11-14：「期望增加一个空间的排序功能。有时候，期望把某空间放到最顶上」）：空间行的 ⋯ 按钮（触屏常显、桌面悬停）和右键打开同一个菜单：置顶到最上 / 上移 / 下移 / 移到最下（已在顶或底的项灰掉）；点了侧栏立刻换位，同时 `POST /api/spaces/reorder` 把顺序存到服务器（每个账号一份，所有设备一致，折叠轨道的字徽也按此顺序）；保存失败则提示并按服务器顺序还原；未列出的空间保持原相对顺序排在后面，不会丢也不会重；「未分组」恒在最后、没有菜单 | `route:POST /api/spaces/reorder` `js-control:spaces.js:Space menu` | `test/space-store.test.js` `test/feature-guards.test.js` |
 | SPACE-21 | **侧栏自由拖宽**（用户 2026-11-19：「左侧空间栏允许左右自由拉动」）：右缘 3px 手柄（用户 2026-11-19：6px 改 3px）左右拖拽调宽，范围 180px～min(720px, 40vw)（用户 2026-11-19：上限 70% 改 40%），拖出界自动夹取；双击手柄复位默认 264px；宽度按设备记忆（`cc-web-sidebar-state` 的 `width`，换窄窗口自动再夹取）；折叠轨道（56px）与窄屏抽屉宽度不受影响（CSS 特异性盖过变量）；拖动时终端/分屏经各自 ResizeObserver 自动重排列数，无需手动接线 | `js-control:spaces.js:Drag to resize` | `test/feature-guards.test.js` |
 | SPACE-22 | **侧栏文字跟随 Font Size 设置**（用户 2026-11-19：「界面上左边的空间的字体，没有受settings->Font Size的大小控制，期望和控制台一样，都需要管控」）：Settings→Font Size 变化时，空间栏文字（空间名/目录/任务行/相对时间/搜索框与结果/远程任务/空态/折叠轨道字徽）按 14px 基准等比缩放（`--ui-scale` 变量，14=原样），与终端字号同一入口（applySettings）同一生效时机（保存即生效、切换任务随该任务设置），不新增独立控件 | `file:src/public/app.js` `file:src/public/style.css` | 手工 |
+| SPACE-23 | 空间三点菜单「Open folder」：在**服务器**上打开 `space.dir` 所在目录的系统文件管理器（macOS `open -R` 定位选中、Windows `explorer /select,`（exit 1 视为正常交接）、Linux `xdg-open` 且需 DISPLAY/WAYLAND/WSL——本机部署即用户眼前的 Finder/资源管理器）；服务端启动探测能力（darwin/win32 恒真、headless Linux 为假），不可用时菜单项整个不渲染（不给点了没反应的按钮）；仅空间所有者、路径取服务端存储的 dir 经 validatePath；失败中文 toast，成功无提示（窗口已弹出）；未分组（无目录）不显示 | `route:POST /api/spaces/:id/open` | `test/space-open-folder.test.js` |
 ## 通知与提醒
 
 | ID | 功能 | 入口 | 守卫 |
@@ -377,7 +378,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 |---|---|---|---|
 | MOB-01 | 「手机模式」判定：有触屏，并且 UA 是手机/平板或窗口宽度 ≤1024px | 手工 | — |
 | MOB-02 | 单指上下滑动滚动终端（即使 Claude 开了鼠标跟踪）；小于 8px 算轻点；快速一划带惯性，再按即停；全屏界面里转成滚轮事件；分屏窗格同样可滑；滑动时页面不回弹 | 手工 | — |
-| MOB-03 | 悬浮按钮组 ESC（红）、MODE（绿）、→（蓝）：手机上三个都显示，桌面只显示 ESC | `js-control:app.js:Send the Esc key` `js-control:app.js:Cycle permission mode (Shift+Tab)` `js-control:app.js:Send the Right arrow key` | `test/fab-position.test.js` `test/mobile-keys.test.js` |
+| MOB-03 | 悬浮按钮组 ESC（红）、MODE（绿）、→（蓝）、↻（琥珀）：手机上四个都显示，桌面只显示 ESC | `js-control:app.js:Send the Esc key` `js-control:app.js:Cycle permission mode (Shift+Tab)` `js-control:app.js:Send the Right arrow key` | `test/fab-position.test.js` `test/mobile-keys.test.js` |
 | MOB-04 | ESC 发送 Esc（点两下即清空输入）；桌面点完焦点回终端，手机不回焦以免弹键盘 | `js-control:app.js:Send the Esc key` | — |
 | MOB-05 | MODE 发送 Shift+Tab 切换 Claude 的权限模式，带脉冲动画 | `js-control:app.js:Cycle permission mode (Shift+Tab)` | — |
 | MOB-06 | → 发送右方向键（按终端的光标键模式选择序列），用于接受补全或移动光标，替代手机键盘坏掉的右键 | `js-control:app.js:Send the Right arrow key` | `test/mobile-keys.test.js` |
@@ -400,6 +401,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | MOB-23 | 窄屏上文件浏览器的输入框会让位收缩，保证上一级/主页/创建/取消按钮不被挤出屏幕 | 手工 | — |
 | MOB-24 | 侧滑菜单 0.3 秒从左滑出并带右侧投影；手机上打开新建标签对话框时锁住页面滚动 | 手工 | — |
 | MOB-25 | **手机页头（≤480px）**：一行 `[≡] 任务名/空间名 [＋][💬][⚙]`——隐藏 logo；面包屑两行（上：当前任务名加粗，下：空间名），点它开合任务抽屉；「＋任务」只留图标；所有按钮 44px 触控区；页头固定 48px 高，左右留出刘海屏安全区。文件、分支、账号三个按钮移进 ⚙ 菜单最上方（「账号（用户名）」只在登录时出现），点菜单项等于点原按钮（用户 2026-11-07 同意：「1,同意」——计划第 E 节第 1 项「手机上把 文件 / 分支 / 账号 收进 ⚙ 菜单」）。≤768px 不再显示面包屑里的目录。实测改前：360px 宽账号按钮在屏外、齿轮被截，390px 面包屑宽 0 | `control:accountBtnMenu` `control:explorerBtnMenu` `control:branchBtnMenu` | `test/feature-guards.test.js` |
+| MOB-26 | 悬浮刷新键 ↻（琥珀环）：点一下整页重载（同浏览器刷新）——断网后死掉的视图 socket 随之重连、输出回放，PTY 在服务端不受影响；只在手机/窄窗显示，桌面隐藏；随按钮组一起可拖动（用户 2026-11-24：「像ESC一样，加一个浮动按钮，功能是像网站刷新一样。只有手机端才显示」） | `js-control:app.js:Reload the page` | `test/mobile-keys.test.js` `test/fab-position.test.js` |
 ## Claude 集成
 
 | ID | 功能 | 入口 | 守卫 |

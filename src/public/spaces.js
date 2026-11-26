@@ -305,6 +305,10 @@ class SpacesSidebar {
         if (res && res.ok) {
             const data = await res.json();
             this.spaces = Array.isArray(data.spaces) ? data.spaces : [];
+            // Can the server open a folder in its own file manager (SPACE-2x)?
+            // Absent field (an older server, or the read failed) stays off — the
+            // menu item must not render on a guess.
+            this.folderOpen = !!(data.folderOpen && data.folderOpen.available);
             // A deleted space leaves sessions pointing at a ghost; fold them
             // back into 未分组 so they never disappear from the sidebar.
             const live = new Set(this.spaces.map(s => s.id));
@@ -1200,6 +1204,21 @@ class SpacesSidebar {
             addItem('Move up', () => this.moveSpace(space.id, at - 1), at <= 0);
             addItem('Move down', () => this.moveSpace(space.id, at + 1), at >= last);
             addItem('Move to bottom', () => this.moveSpace(space.id, last), at >= last);
+            // Open the space's folder in the SERVER's file manager (SPACE-2x) —
+            // the machine the spaces live on; in the local deployment that is
+            // the user's own Finder/Explorer. Rendered only when the server's
+            // capability probe said it can (no dead menu items), and never for
+            // Ungrouped, which has no directory. Failure toasts the server's
+            // message; success needs no feedback — the window is already up.
+            if (this.folderOpen) {
+                addItem('Open folder', async () => {
+                    const res = await this.app.authFetch(`/api/spaces/${space.id}/open`, { method: 'POST' }).catch(() => null);
+                    if (!res || !res.ok) {
+                        const d = res ? await res.json().catch(() => ({})) : {};
+                        this.app.showToast(d.message || 'Could not open folder', true);
+                    }
+                });
+            }
             // Tasks are kept (they move to Ungrouped); deleteSpace still asks first.
             addItem('Delete space', () => this.deleteSpace(space));
         }

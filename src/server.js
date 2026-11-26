@@ -34,6 +34,19 @@ const os = require('os');
 // be told apart from a deliberate one on upgrade.
 const LEGACY_DEFAULT_CHUNKS = 500;
 
+// "Open folder" (SPACE-2x): can this HOST hand a directory to a native file
+// manager? macOS and Windows always carry one; a Linux does when it is WSL
+// (the Windows desktop takes the path) or a display server is announced —
+// a headless or containerised Linux answers false, which is what keeps the
+// menu item from rendering there (DSH's canOpenNativePath, pared down).
+function folderOpenCapability({ platform = process.platform, env = process.env } = {}) {
+  if (platform === 'darwin' || platform === 'win32') return { available: true, platform };
+  if (platform !== 'linux') return { available: false, platform };
+  const desktop = Boolean(env.DISPLAY || env.WAYLAND_DISPLAY || env.WSL_DISTRO_NAME
+    || /microsoft/i.test(String(env.PROC_VERSION || '')));
+  return { available: desktop, platform };
+}
+
 class ClaudeCodeWebServer {
   constructor(options = {}) {
     this.port = options.port || 32352;
@@ -106,6 +119,8 @@ class ClaudeCodeWebServer {
     // the sweep timer started with the autosave.
     this.hibernation = hibernation.configFromEnv();
     this.hibernateInterval = null;
+    // Can this host hand a directory to a native file manager (SPACE-2x)?
+    this.folderOpen = folderOpenCapability();
     this.startTime = Date.now(); // Track server start time
     this.isShuttingDown = false; // Flag to prevent duplicate shutdown
     // Commands dropdown removed
@@ -1567,7 +1582,7 @@ class ClaudeCodeWebServer {
     // Changing a space's dir only changes where NEW tasks default to; existing
     // sessions keep their own workingDir.
     this.app.get('/api/spaces', (req, res) => {
-      res.json({ spaces: this.tenant(this.actorOf(req.user)).spaces });
+      res.json({ spaces: this.tenant(this.actorOf(req.user)).spaces, folderOpen: this.folderOpen });
     });
     this.app.post('/api/spaces', (req, res) => {
       const cleaned = SpaceStore.cleanName(req.body && req.body.name);
@@ -1623,6 +1638,12 @@ class ClaudeCodeWebServer {
       mine.spaceStore.saveSpaces(mine.spaces);
       res.json({ success: true, space });
     });
+    // Open a space's folder in the OS file manager (SPACE-2x). The command
+    // runs on the SERVER — the machine the spaces live on; in the local
+    // deployment that is the user's own desktop. Fire-and-forget: execFile
+    // with array args (no shell), detached, stdio ignored; explorer's exit 1
+    // is a normal handoff (DSH measured), anything else is a 400.
+    this.app.post('/api/spaces/:id/open', ClaudeCodeWebServer.asyncRoute((req, res) => this.openSpaceFolder(req.params.id, req.user, res)));
     this.app.delete('/api/spaces/:id', (req, res) => {
       const ownerId = this.actorOf(req.user);
       const mine = this.tenant(ownerId);
@@ -2620,6 +2641,39 @@ class ClaudeCodeWebServer {
     this.broadcastToSession(claudeSessionId, {
       type: 'claude_stopped'
     });
+  }
+
+  // The open route's body, method-shaped so tests drive it without express.
+  async openSpaceFolder(id, user, res) {
+    const mine = this.tenant(this.actorOf(user));
+    const space = mine.spaces.find((s) => s.id === id);
+    if (!space) return res.status(404).json({ error: 'Space not found' });
+    const validation = this.validatePath(space.dir, user);
+    if (!validation.valid) {
+      return res.status(403).json({ error: validation.error, message: '目录不可访问：' + (validation.error || '') });
+    }
+    const dir = validation.path;
+    const platform = process.platform;
+    const command = platform === 'darwin' ? 'open'
+      : platform === 'win32' ? 'explorer'
+        : 'xdg-open';
+    const args = platform === 'darwin' ? ['-R', dir]
+      : platform === 'win32' ? ['/select,', dir]
+        : [dir];
+    // Fire-and-forget: array args (no shell), detached, stdio ignored.
+    // explorer's exit 1 is a normal handoff (DSH measured), anything else is
+    // a 400 with a user-facing message.
+    const spawned = await new Promise((resolve) => {
+      const spawn = this.__execFileForOpen || require('child_process').execFile;
+      spawn(command, args, { detached: true, stdio: 'ignore' }, (err) => {
+        const tolerated = !err || (platform === 'win32' && err.code === 1);
+        resolve(tolerated ? null : err);
+      });
+    });
+    if (spawned) {
+      return res.status(400).json({ error: 'Could not open folder', message: '打开目录失败：' + spawned.message });
+    }
+    res.json({ success: true });
   }
 
   // --- Idle hibernation (src/hibernation.js) --------------------------------
@@ -4490,4 +4544,4 @@ async function startServer(options) {
   return server;
 }
 
-module.exports = { startServer, ClaudeCodeWebServer };
+module.exports = { startServer, ClaudeCodeWebServer, folderOpenCapability };

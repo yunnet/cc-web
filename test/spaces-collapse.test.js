@@ -13,6 +13,8 @@ const vm = require('vm');
 // the first fill's space object would rename from a stale name).
 const SPACES = fs.readFileSync(path.join(__dirname, '..', 'src', 'public', 'spaces.js'), 'utf8');
 
+const code = (src) => src.replace(/^\s*\/\/.*$/gm, '');
+
 function methodSrc(src, name) {
   const m = new RegExp(`\\n\\s+(async\\s+)?${name}\\s*\\([^)]*\\)\\s*\\{`).exec(src);
   assert.ok(m, `${name} is gone — this guard is measuring nothing`);
@@ -176,5 +178,27 @@ describe('every space has the row, disabled when nothing is hidden (user 2026-11
     // condition above only fires when wanted <= default — the two states can
     // never overlap, which is the whole fix.
     assert.match(body, /moreRow\.textContent = wanted > SpacesSidebar\.WATERMARK_DEFAULT \? 'Show less' : 'Show more'/, 'Show less on the expanded branch');
+  });
+});
+
+describe('Open folder in the space menu (SPACE-2x, user 2026-11-26)', function () {
+  it('reloadSpaces stores the capability; nothing cached means off', function () {
+    const body = code(methodSrc(SPACES, 'reloadSpaces'));
+    assert.match(body, /this\.folderOpen = !!\(?data\.folderOpen[^\n]*available/, 'availability cached from the list');
+  });
+
+  it('the menu item renders only with a space AND capability, before Delete', function () {
+    const body = code(methodSrc(SPACES, 'openSpaceMenu'));
+    assert.match(body, /addItem\('Open folder'/);
+    const at = body.indexOf("addItem('Open folder'");
+    const del = body.indexOf("addItem('Delete space'");
+    assert.ok(at > -1 && del > -1 && at < del, 'sits before Delete space');
+  });
+
+  it('a click POSTs to the open route; failure toasts the server message', function () {
+    const body = code(methodSrc(SPACES, 'openSpaceMenu'));
+    assert.match(body, /\/api\/spaces\/\$\{space\.id\}\/open/, 'POSTs the space id');
+    assert.match(body, /method: 'POST'/);
+    assert.match(body, /showToast\(/, 'failure path toasts');
   });
 });
