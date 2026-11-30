@@ -93,7 +93,7 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TAB-23 | 即使一个标签都没有，Ctrl/Cmd+W 也会被拦下，不会误关浏览器标签页 | `key:session-manager.js:w` | — |
 | TAB-24 | 侧边栏任务列表纵向滚动条为 4px 细条，颜色跟随主题 | 手工 | — |
 | TAB-25 | 浏览器禁用本地存储时，标签顺序、当前标签、最近目录、上次启动选项都不记住，但不报错 | 手工 | — |
-| TAB-26 | 任务行状态图标体系：状态框统一为字号大小（12px×ui-scale），工作中旋转球、完成 ✓（不再被左缘裁切，ui-scale 放大同样成立）、待批准琥珀共用一个框；新增进程层图标——休眠月牙（灰蓝）、已停止电源符（/exit、崩溃、停止共用）、未启动空心圆；状态切换不再引起行布局抖动；优先级 待批准>工作球>✓>月牙>电源>空心>未读；面包屑圆点同步镜像 | `state:hibernated` `state:stopped` `state:fresh` | `test/feature-guards.test.js` `test/tab-process-marks.test.js` |
+| TAB-26 | 任务行状态图标体系：状态框统一 18px×ui-scale（2026-11-30 用户为 3D 相位可读性从字号 12px 调到 1.5 倍；✓/月牙/圆点等字形仍按字号锚定居中其中），工作中旋转球、完成 ✓（不再被左缘裁切，ui-scale 放大同样成立）、待批准琥珀共用一个框；新增进程层图标——休眠月牙（灰蓝）、已停止电源符（/exit、崩溃、停止共用）、未启动空心圆；状态切换不再引起行布局抖动；优先级 待批准>工作球>✓>月牙>电源>空心>未读；面包屑圆点同步镜像 | `state:hibernated` `state:stopped` `state:fresh` | `test/feature-guards.test.js` `test/tab-process-marks.test.js` |
 
 ## 会话状态栏
 

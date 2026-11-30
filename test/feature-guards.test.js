@@ -646,15 +646,17 @@ describe('PEER-02..04 hand-offs between tasks (peer-threads.js)', function () {
 
 describe('status marks share one box size (user 2026-11-20)', function () {
   // 「旋转球是不是可以大点，至少和字体大小一致」+ the ✓ clipped at the row's
-  // left edge: every state now lives in ONE .tab-status box the size of the
-  // font, so nothing is cut and the name never shifts when the state changes.
+  // left edge: every state now lives in ONE .tab-status box, so nothing is cut
+  // and the name never shifts when the state changes. The box was the font's
+  // own 12px; user 2026-11-30 took it to 1.5× the font (18px) so the 3D
+  // phases read — glyphs stay font-anchored inside it.
   const css = read('style.css');
 
-  it('the .tab-status box is the font size and scales with ui-scale', function () {
+  it('the .tab-status box is 1.5× the font size and scales with ui-scale', function () {
     const m = /^\.tab-status \{([\s\S]*?)^\}/m.exec(css);
     assert.ok(m, 'the .tab-status base rule moved; update this test');
-    assert.match(m[1], /width:\s*calc\(12px \* var\(--ui-scale, 1\)\)/, 'box width must be the font size');
-    assert.match(m[1], /height:\s*calc\(12px \* var\(--ui-scale, 1\)\)/, 'box height must be the font size');
+    assert.match(m[1], /width:\s*calc\(18px \* var\(--ui-scale, 1\)\)/, 'box width must be the 18px state box');
+    assert.match(m[1], /height:\s*calc\(18px \* var\(--ui-scale, 1\)\)/, 'box height must be the 18px state box');
   });
 
   it('no mark rule sets its own width or height — one box for every state', function () {
@@ -708,8 +710,8 @@ describe('working ball: solid vs white (user 2026-11-23 「实球和白球」)',
     assert.ok(block, 'the [data-working] .tab-status rule moved; update this test');
   });
 
-  it('the light side is near-white, not a tint of the row', function () {
-    assert.match(block[1], /--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/);
+  it('the light side is pure white, not a tint of the row', function () {
+    assert.match(block[1], /--ball-hollow: #fff/);
   });
 
   it('the solid half and ring use the primary text colour', function () {
@@ -717,7 +719,7 @@ describe('working ball: solid vs white (user 2026-11-23 「实球和白球」)',
   });
 
   it('one definition — the per-context hollow overrides are gone', function () {
-    assert.strictEqual((css.match(/--ball-hollow: color-mix/g) || []).length, 1,
+    assert.strictEqual((css.match(/--ball-hollow:/g) || []).length, 1,
       'a white ball needs no row-tint variants');
   });
 });

@@ -65,26 +65,42 @@ describe('tabs show Claude working', function () {
     assert.ok(/prefers-reduced-motion: reduce\)[\s\S]{0,120}data-working\][\s\S]{0,60}animation: none/.test(CSS), 'still ball, no spin, for reduced motion');
     // A sphere turning about the line between its halves (the user's call,
     // 2026-09-23): moon phases — solid left, all solid, solid right, all
-    // light. Rewritten as ONE conic-gradient (user 2026-11-24, after three
-    // rounds of sub-pixel leaks at 175% zoom: 「转到实体时漏光」): the old
-    // two-pseudo-layer choreography depended on a boundary ellipse covering
-    // the ball exactly at the half-layer's jump, and antialiased layer edges
-    // kept baring slivers at high zoom. A single gradient has one edge.
+    // light. ONE visible edge still (user 2026-11-24, after three rounds of
+    // sub-pixel leaks at 175% zoom: 「转到实体时漏光」), now as the true-3D
+    // terminator of the Desktop 3D旋转球.html demo (user 2026-11-30): two
+    // gradient layers paint one region — the half-disk union the terminator
+    // ellipse (rx = R·|sinθ|, no tilt) — and the base paints the rest, so the
+    // only edge that can show is the ellipse arc; Q3/Q4 the base/layer
+    // colours swap, which paints the same shape as its complement — the
+    // hollow eating inward.
     assert.ok(!/tab-ball-half|tab-ball-edge/.test(CSS), 'the layer choreography is gone');
-    assert.ok(!/data-working\] \.tab-status::before/.test(CSS), 'no solid-half pseudo layer');
-    for (const prop of ['--ball-c', '--ball-w']) {
-      assert.ok(new RegExp(`@property ${prop}[\\s\\S]{0,120}?syntax: '<number>'`).test(CSS), `${prop} registered for animation`);
+    // No pseudo layer paints the ball. A [data-working] ::before rule may
+    // only SUPPRESS the state dot underneath (the running session's green
+    // `active pulse` dot paints on top of the ball's background otherwise,
+    // user 2026-11-30 「白色时里面还有其它的东西」) — content: none and no
+    // painting properties.
+    for (const rule of CSS.match(/data-working\] \.tab-status::before\s*\{[^}]*\}/g) || []) {
+      assert.match(rule, /content:\s*none/, 'the working ::before rule only suppresses');
+      assert.ok(!/background|box-shadow/i.test(rule), 'no solid-half pseudo layer');
     }
+    assert.ok(/@property --term-rx[\s\S]{0,120}?syntax: '<percentage>'/.test(CSS), '--term-rx registered for animation');
     const ball = /\.session-tab\[data-working\] \.tab-status \{([\s\S]*?)^\}/m.exec(CSS);
     assert.ok(ball, 'the ball rule');
-    assert.match(ball[1], /conic-gradient\(/);
+    assert.match(ball[1], /linear-gradient\(/);
+    assert.match(ball[1], /radial-gradient\(/);
     assert.match(ball[1], /var\(--ball-hollow\)/);
-    const pace = /animation: ball-turn-c ([\d.]+)s linear infinite, ball-turn-w ([\d.]+)s/.exec(ball[1]);
-    assert.ok(pace, 'the two angles animate');
-    assert.strictEqual(pace[1], pace[2], 'centre and width share the pace');
-    // The light side is a real near-white ball (user 2026-11-23 「实球和白球」);
-    // the currentColor ring carries the shape on a light row.
-    assert.ok(/--ball-hollow: color-mix\(in srgb, currentColor 10%, #fff\)/.test(CSS));
+    const pace = /animation: ball-3d-rx ([\d.]+)s linear infinite(?: reverse)?,\s*ball-3d-flip ([\d.]+)s linear infinite(?: reverse)?,\s*ball-3d-paint ([\d.]+)s/.exec(ball[1]);
+    assert.ok(pace, 'the three drivers animate');
+    assert.strictEqual(pace[1], pace[2], 'rx and the flip share the pace');
+    assert.strictEqual(pace[2], pace[3], 'flip and the colour swap share the pace');
+    // All three run `reverse`: east-to-west (user 2026-11-30 「自东向西」) —
+    // time-reversal, not a mirror, so rest stays the solid LEFT half.
+    const directions = ball[1].match(/infinite(?: reverse)?/g) || [];
+    assert.strictEqual(directions.filter(d => d === 'infinite reverse').length, 3, 'every driver is reversed');
+    // The light side is a real white ball (user 2026-11-23 「实球和白球」;
+    // pure #fff since 2026-11-30); the currentColor ring carries the shape on
+    // a light row.
+    assert.ok(/--ball-hollow: #fff/.test(CSS));
   });
 
   it('loads the parser before the scripts that use it', function () {

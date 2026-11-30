@@ -955,13 +955,15 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
 }
 
 .tab-status {
-    /* One box for every state, the font's own size (user 2026-11-20: 「旋转球
-       是不是可以大点，至少和字体大小一致」). The ✓ glyph is this size too, so a
-       box smaller than it was what clipped it at .tab-content's left edge, and
-       a single footprint stops the name shifting when the state changes. The
-       plain dot is drawn inside (the ::before), at its old 8px. */
-    width: calc(12px * var(--ui-scale, 1));
-    height: calc(12px * var(--ui-scale, 1));
+    /* One box for every state, so nothing is cut and the name never shifts
+       when the state changes (the user's call, 2026-11-20: 「旋转球是不是可以
+       大点，至少和字体大小一致」— the box then was the font's own 12px).
+       User 2026-11-30: the 3D phases read small at the font size — the box
+       went to 1.5× the font (18px × ui-scale). Only the working ball fills
+       the box; the ✓, the moon, the power symbol and the plain dots keep
+       their font-anchored sizes inside it. */
+    width: calc(18px * var(--ui-scale, 1));
+    height: calc(18px * var(--ui-scale, 1));
     flex-shrink: 0;
     position: relative;
 }
@@ -4580,63 +4582,123 @@ body.overlay-open .settings-modal       { z-index: 5004; }
    (◐/◑, alternating) while it works — the "spinning ball" a terminal like Warp
    shows on its tab — and claude-title.js reads it. The status dot becomes that
    ball: a sphere turning about the line between its halves (the user's call,
-   2026-09-23), moon phases — solid left, all solid, solid right, all light.
+   2026-09-23), moon phases — solid left, all light, solid right, all solid.
+   Turns east-to-west since user 2026-11-30 (「自东向西」; it rolled the other
+   way before): the solid hemisphere surfaces move right-to-left, so between
+   rest and all-light the hollow eats in from the RIGHT rim, and the solid
+   re-emerges on the right rim on the way back to all-solid.
 
-   ONE conic-gradient (user 2026-11-24, after three rounds of sub-pixel leaks
-   at 175% zoom): the first implementation choreographed two pseudo-layers —
-   a solid half that jumped sides and a boundary ellipse that had to cover
-   the ball exactly at each jump — and antialiased layer edges kept baring
-   slivers at high zoom. A single gradient has a single edge. Two registered
-   custom properties drive it: --ball-c (the arc's centre angle) and --ball-w
-   (its width), keyframed so the phases match the old sequence (rest = solid
-   left half; 25% = full; 50% = solid right half; 75% = all light). Solid is
-   the primary text colour; the light side is near-white with the
-   currentColor ring carrying the shape on a light row.
+   TRUE-3D TERMINATOR (user 2026-11-30, modelled on the Desktop 3D旋转球.html
+   demo): the boundary is not a radial pie edge but the demo's terminator
+   ellipse — the projection of the hemisphere-boundary great circle, horizontal
+   semi-axis rx = R·|sinθ| (no tilt). Mid-turn the edge bulges outward when the
+   solid hemisphere faces the viewer and hollows inward when it faces away, so
+   the sweep reads as a sphere, not a disk.
+
+   ONE visible edge still (user 2026-11-24, after three rounds of sub-pixel
+   leaks at 175% zoom): two gradient layers paint ONE region — the half-disk
+   union the terminator lens — and the base paints the rest, so the only edge
+   that can show is the ellipse arc (the flat edge hides inside the lens).
+   There is no second painted layer to align, which is what leaked before.
+   Q1/Q2 the layers take the solid colour and the base the hollow; Q3/Q4 the
+   colours swap, which paints the same shape as its complement — that is the
+   hollow eating inward. The solid region is identical on both sides of every
+   flip, so the four phase boundaries stay continuous. The lens is painted
+   OVER the flat edge, so around both poles the lens interior covers the
+   junction and no seam can open — no boundary overshoot needed (that was
+   the old two-edge build's fix, b8af6fe; this build has one painted edge).
+
+   NO calc inside the gradient sizes: Chrome drops the whole declaration
+   when a gradient size mixes % and px under var() — `ellipse var(--term-rx)
+   calc(50% + 0.75px)` computed to background-image: none on Chrome 158
+   (found 2026-11-30; single-layer and var-free declarations survive, so the
+   sizes below are bare vars and literals). The angle dodges it the same
+   way: --term-angle carries a whole angle, no arithmetic.
+
+   --term-rx  registered <percentage>, linear: the lens' horizontal radius,
+              0 → 50% → 0 → 50% → 0 across the cycle (R·|sinθ|, R = 50%).
+   --term-angle  plain var, discrete: the flat edge's side — 90deg (fills
+              the left half) / 270deg (fills the right), left/right/left/right.
+   --paint-base / --paint-fill  plain vars, discrete: base and layer colours
+              swap once at 50% for the inward half of the cycle.
    --------------------------------------------------------------------------- */
-@property --ball-c { syntax: '<number>'; inherits: false; initial-value: 180; }
-@property --ball-w { syntax: '<number>'; inherits: false; initial-value: 180; }
+@property --term-rx { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
 
 .session-tab[data-working] .tab-status {
     /* The light side is the BALL now, not a tint of the row (user 2026-11-23:
-       「实球和白球」): near-white in both themes, with the currentColor ring
-       carrying the shape on a light row. The solid half and the ring use the
-       primary text colour, so the solid phase reads as a filled ball rather
-       than the dimmer secondary text. */
-    --ball-hollow: color-mix(in srgb, currentColor 10%, #fff);
+       「实球和白球」). It was a 10% currentColor mix into #fff until user
+       2026-11-30 took it to pure #fff — the same white in both themes, on a
+       light row carried entirely by the currentColor ring. The solid half and
+       the ring use the primary text colour, so the solid phase reads as a
+       filled ball rather than the dimmer secondary text. */
+    --ball-hollow: #fff;
     color: var(--text-primary);
     box-sizing: border-box;
-    /* 2px at the 12px box: the stroke the 10px ball had at 1.5px. */
-    border: 2px solid currentColor;
+    /* 1px (user 2026-11-30, tried at the 18px box): the ring steps back and
+       the phases own the disc — interior 14px → 16px. The 2px it replaces was
+       the stroke of the old 10px ball at 1.5px, carried through the 12px box. */
+    border: 1px solid currentColor;
     border-radius: 50%;
-    background: conic-gradient(
-        from calc(var(--ball-c) * 1deg - var(--ball-w) * 0.5deg),
-        currentColor 0 calc(var(--ball-w) * 1deg),
-        var(--ball-hollow) calc(var(--ball-w) * 1deg) 1turn
-    ) !important;
-    background-image: none;
+    /* Rest values (also what reduced motion freezes at): solid left half. */
+    --term-angle: 90deg;
+    --paint-base: var(--ball-hollow);
+    --paint-fill: currentColor;
+    /* Longhands, not the shorthand: a background shorthand with multiple
+       var() layers also computes to none (same Chrome pass, 2026-11-30). */
+    background-color: var(--paint-base) !important;
+    background-image:
+        linear-gradient(var(--term-angle),
+            var(--paint-fill) 50%, transparent 50%),
+        radial-gradient(ellipse var(--term-rx) 50% at 50% 50%,
+            var(--paint-fill) 100%, transparent 100%) !important;
     box-shadow: none;
     opacity: 1;
     /* The dot's own transition would morph the dot into the ball
        over a third of a second — size, border and fill all mid-way. */
     transition: none;
     /* A turn takes 1.6s: 1s read as too fast (the user's call, 2026-09-23).
-       The two angles must keep the same duration or the arc's centre and
-       width fall out of step. */
-    animation: ball-turn-c 1.6s linear infinite, ball-turn-w 1.6s linear infinite !important;
+       All three animations share the duration so rx, the flat edge's side and
+       the colour swap stay in phase; the plain vars flip discretely and the
+       duplicated frames pin each flip to its phase boundary. `reverse` on all
+       three (user 2026-11-30: 「自东向西」) runs the cycle backwards — the
+       solid hemisphere rolls right-to-left, hollow eating in from the right,
+       the new solid re-emerging on the right rim. Rest is untouched: rx 0%,
+       solid left half. */
+    animation: ball-3d-rx 1.6s linear infinite reverse,
+        ball-3d-flip 1.6s linear infinite reverse,
+        ball-3d-paint 1.6s linear infinite reverse !important;
 }
 
-@keyframes ball-turn-c {
-    0%, 25% { --ball-c: 180; }
-    50%, 75% { --ball-c: 0; }
-    100% { --ball-c: 180; }
+/* The state dot draws on ::before — a running session's dot is
+   `active pulse` (8px green, breathing) — and ::before paints ON TOP of the
+   ball's background, a green bead inside the white hollow side (user
+   2026-11-30 「白色时里面还有其它的东西」). A working ball owns the whole
+   box: suppress the state dot while it turns; it returns when data-working
+   clears. content:none takes the unread ring's box with it. */
+.session-tab[data-working] .tab-status::before { content: none; }
+
+/* rx = R·|sinθ| — linear in time, matching the demo's maths. */
+@keyframes ball-3d-rx {
+    0%   { --term-rx: 0%; }
+    25%  { --term-rx: 50%; }
+    50%  { --term-rx: 0%; }
+    75%  { --term-rx: 50%; }
+    100% { --term-rx: 0%; }
 }
 
-@keyframes ball-turn-w {
-    0% { --ball-w: 180; }
-    25% { --ball-w: 360; }
-    50% { --ball-w: 180; }
-    75% { --ball-w: 0; }
-    100% { --ball-w: 180; }
+/* Which half the flat edge fills: left → right → left → right. */
+@keyframes ball-3d-flip {
+    0%, 24.99%  { --term-angle: 90deg; }
+    25%, 49.99% { --term-angle: 270deg; }
+    50%, 74.99% { --term-angle: 90deg; }
+    75%, 100%   { --term-angle: 270deg; }
+}
+
+/* Q1/Q2 the layers are the solid ball and the base is light; Q3/Q4 they swap,
+   which paints the same shape as its complement — the hollow eating inward. */
+@keyframes ball-3d-paint {
+    0%, 49.99% { --paint-base: var(--ball-hollow); --paint-fill: currentColor; }
+    50%, 100%  { --paint-base: currentColor;       --paint-fill: var(--ball-hollow); }
 }
 
 /* Still the ball — a solid left half — just not turning. */
