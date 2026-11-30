@@ -22,6 +22,9 @@ class ClaudeCodeWebInterface {
         
         // Initialize the session tab manager
         this.sessionTabManager = null;
+        // The statusbar's launch options per session (session_statusbar.js):
+        // session_joined, session_updated and PATCH answers all write through.
+        this.sessionOptions = new Map();
         // What the browser tab says, before any ✓ (updatePageTitle).
         this.pageTopic = document.title;
         document.addEventListener('visibilitychange', () => {
@@ -96,6 +99,12 @@ class ClaudeCodeWebInterface {
         if (window.PeerThreads) {
             window.peerThreads = new window.PeerThreads(this);
             window.peerThreads.load();
+        }
+        // Session statusbar: model / effort / permission mode as live controls
+        // under the terminal, bound to the active tab (session-statusbar.js).
+        if (window.SessionStatusbar) {
+            this.sessionStatusbar = new SessionStatusbar(this);
+            this.sessionStatusbar.bind();
         }
         // Turn rails: each view's rail rescans its buffer on a slow cadence
         // and repositions ticks between scans.
@@ -492,17 +501,25 @@ class ClaudeCodeWebInterface {
         }
     }
     
-    // Send Shift+Tab, which is what cycles Claude's permission mode. We do NOT
-    // track which mode that lands on: the client used to cycle a private
-    // chat/code/plan counter and colour the button from it, but nothing kept it in
-    // step with Claude (whose cycle isn't those three anyway), so the badge and the
-    // tooltip were routinely wrong. The status line in the terminal is the truth.
+    // Send Shift+Tab, which is what cycles Claude's permission mode. The old
+    // private chat/code/plan counter went stale because nothing kept it in
+    // step with Claude (whose cycle isn't those three anyway); the session
+    // statusbar owns that tracking now, seeded from the session's launch
+    // option and advanced by every ESC[Z this page sends (this button and the
+    // keyboard both land there).
     switchMode() {
         const btn = document.getElementById('modeSwitcherBtn');
 
-        // Send Shift+Tab to terminal to trigger the actual mode switch in Claude Code
-        // Shift+Tab (ESC[Z) - to the focused pane when split.
-        this.sendInput('\x1b[Z');
+        // The tracked, guarded path (session-statusbar.js): sends exactly the
+        // ESC[Z presses the cycle needs, keeps the tracked mode in step, and
+        // refuses when a prompt is on screen — a blind Shift+Tab there would
+        // approve the plan. Without the statusbar (older page, missing file)
+        // the bare keystroke still goes out, unchanged.
+        if (this.sessionStatusbar) {
+            this.sessionStatusbar.advanceMode();
+        } else {
+            this.sendInput('\x1b[Z');
+        }
         
         // Add visual feedback
         if (btn) {
@@ -844,6 +861,11 @@ class ClaudeCodeWebInterface {
         // through the view keeps a split/background terminal honest.
         term.onData((data) => {
             const filteredData = data.replace(/\x1b\[\[?[IO]/g, '');
+            // Shift+Tab leaves xterm as ESC[Z: the keyboard just cycled
+            // Claude's permission mode, so the statusbar's tracked mode moves
+            // too. The statusbar's own sends go through sendInput, not onData,
+            // so they never double-count.
+            if (filteredData === '\x1b[Z' && this.sessionStatusbar) this.sessionStatusbar.advanceMode();
             if (filteredData) this.sendOn(view, { type: 'input', data: filteredData });
         });
 
@@ -2024,6 +2046,20 @@ class ClaudeCodeWebInterface {
                     this.sessionTabManager.updateTabStatus(message.sessionId, message.active ? 'active' : 'idle');
                     if (message.liveUsage) this.sessionTabManager.setTabUsage(message.sessionId, message.liveUsage);
                 }
+
+                // The statusbar's starting values: the stored launch options
+                // (a choice made while stopped) and Claude's permission mode.
+                // model/effort switch to the snapshot's own values on the next
+                // ccweb_statusline broadcast.
+                this.sessionOptions.set(message.sessionId, {
+                    model: message.model || null,
+                    effort: message.effort || null,
+                    permissionMode: message.permissionMode === 'default' ? null : (message.permissionMode || null)
+                });
+                if (this.sessionStatusbar) {
+                    if (message.liveUsage) this.sessionStatusbar.updateFromUsage(message.sessionId, message.liveUsage);
+                    this.sessionStatusbar.refresh();
+                }
                 
                 // No splitContainer.onTabSwitch here: every tab switch already goes
                 // through switchToTab, and from a background view's join this put
@@ -2277,6 +2313,12 @@ class ClaudeCodeWebInterface {
 
             case 'hook_event':
                 this.handleHookEvent(message, view && view.sessionId);
+                break;
+
+            case 'session_updated':
+                // Another device changed a session's launch options — a
+                // statusbar PATCH on a different screen. Follow without a reload.
+                if (this.sessionStatusbar) this.sessionStatusbar.onSessionUpdated(message);
                 break;
 
             default:
@@ -2715,7 +2757,22 @@ class ClaudeCodeWebInterface {
     showOverlay(contentId) {
         const overlay = document.getElementById('overlay');
         const contents = ['loadingSpinner', 'startPrompt', 'errorMessage'];
-        
+
+        // Restarting a stopped session shows the Start panel with THAT
+        // session's stored launch options, not the global defaults — the
+        // statusbar's "change it while stopped" choice has to survive the
+        // restart it was made for. A session with nothing stored keeps the
+        // selects as the Start flow seeded them.
+        if (contentId === 'startPrompt') {
+            const opts = this.currentClaudeSessionId && this.sessionOptions.get(this.currentClaudeSessionId);
+            if (opts) {
+                const set = (id, v) => { const sel = document.getElementById(id); if (sel) sel.value = v || ''; };
+                set('claudeModelSelect', opts.model);
+                set('claudeEffortSelect', opts.effort);
+                set('claudePermissionSelect', opts.permissionMode);
+            }
+        }
+
         contents.forEach(id => {
             document.getElementById(id).style.display = id === contentId ? 'block' : 'none';
         });
@@ -4275,6 +4332,9 @@ class ClaudeCodeWebInterface {
         // one on screen (a background tab, the other split pane).
         this._planSessionId = plan.sessionId || null;
         modal.classList.add('active');
+        // The statusbar stops sending keystrokes while a menu is on screen —
+        // anything sent would answer the plan approval instead.
+        if (this.sessionStatusbar) this.sessionStatusbar.refresh();
 
         // Play a subtle notification sound (optional)
         this.playNotificationSound();
@@ -4357,6 +4417,8 @@ class ClaudeCodeWebInterface {
     hidePlanModal() {
         const modal = document.getElementById('planModal');
         modal.classList.remove('active');
+        // The statusbar's keystroke guard lifts with the menu.
+        if (this.sessionStatusbar) this.sessionStatusbar.refresh();
     }
     
     acceptPlan() {

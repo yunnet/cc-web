@@ -1663,6 +1663,10 @@ body.sidebar-hidden .sidebar-resize-handle { display: none; }
 .main {
     flex: 1;
     display: flex;
+    /* Column, not row: the session statusbar sits UNDER the terminal (or the
+       split panes — both are flex:1 children here), Claude-Code-style, with
+       the floating buttons unaffected (position:fixed). */
+    flex-direction: column;
     overflow: hidden;
 }
 
@@ -6711,4 +6715,76 @@ button.usage-acct { cursor: pointer; }
     width: 34px;
     height: 26px;
     padding: 2px;
+}
+
+/* Session statusbar (session-statusbar.js): model / effort / permission mode
+   for the active tab, ctx%/cost on the right, one row under the terminal —
+   the position Claude Code itself puts them. The selects reuse the tokens of
+   .start-option select (§1871) at bar scale: same vars, smaller padding. */
+.session-statusbar {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 36px;
+    padding: 0 12px;
+    background: var(--bg-secondary);
+    border-top: 1px solid var(--border);
+    flex-shrink: 0;
+}
+
+.session-statusbar[hidden] { display: none; }
+
+.statusbar-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.statusbar-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.statusbar-select {
+    padding: 3px 6px;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    max-width: 220px;
+}
+
+.statusbar-select:hover { border-color: var(--border-hover); }
+
+.statusbar-select:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.statusbar-unknown-model {
+    font-size: 12px;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.statusbar-right {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--text-secondary);
+    font-family: var(--font-mono);
+    white-space: nowrap;
+}
+
+/* Phone: one row still, labels dropped, tighter gaps. */
+@media (max-width: 480px) {
+    .session-statusbar { gap: 8px; padding: 0 8px; min-height: 34px; }
+    .statusbar-left { gap: 6px; }
+    .statusbar-label { display: none; }
+    .statusbar-select { max-width: 140px; padding: 3px 4px; }
 }

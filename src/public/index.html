@@ -342,6 +342,11 @@
                     <polyline points="6 11 12 17 18 11"></polyline>
                 </svg>
             </button>
+            <!-- Session statusbar: model / effort / permission mode for the
+                 active tab, ctx%/cost on the right. Built by
+                 session-statusbar.js (the selects are generated); hidden until
+                 a session is active. -->
+            <div id="sessionStatusbar" class="session-statusbar" hidden></div>
         </main>
         </div><!-- /.app-body -->
 
@@ -1145,6 +1150,8 @@
     <script src="fab-position.js"></script>
     <!-- Keyboard-vs-resize detection; app.js calls into it. -->
     <script src="viewport-mode.js"></script>
+    <!-- The session statusbar's class; app.js constructs it. -->
+    <script src="session-statusbar.js"></script>
     <script src="app.js"></script>
     
     <!-- Theme is applied live (no reload) and PER SESSION by app.js

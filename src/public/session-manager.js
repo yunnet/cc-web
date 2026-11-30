@@ -841,6 +841,9 @@ class SessionTabManager {
         // The sidebar follows the switch: breadcrumb, drawer (narrow screens),
         // and the owning space's expansion.
         if (this.sidebar) this.sidebar.setActive(sessionId);
+        // The statusbar follows it too — its three controls act on the tab
+        // you are looking at.
+        if (app && app.sessionStatusbar) app.sessionStatusbar.setActive(sessionId);
     }
 
     // Closing a task deletes the session server-side (stopping its Claude).
@@ -1234,6 +1237,9 @@ class SessionTabManager {
             this.turnFinished(sessionId, msg.last_assistant_message);
         } else if (msg.event === 'ccweb_statusline') {
             this.setTabUsage(sessionId, msg.usage);
+            // The statusbar follows Claude's own model/effort report.
+            const app = this.claudeInterface;
+            if (app && app.sessionStatusbar) app.sessionStatusbar.updateFromUsage(sessionId, msg.usage);
         }
     }
 
@@ -1301,6 +1307,10 @@ class SessionTabManager {
         }
         // 待批准 outranks ✓, and both matter to the watermark.
         this.sidebar?.refresh();
+        // The statusbar stops (and resumes) sending keystrokes with this mark:
+        // while Claude waits for an answer, any keystroke would feed that menu.
+        const app = this.claudeInterface;
+        if (app && app.sessionStatusbar) app.sessionStatusbar.refresh();
     }
 
     // Coming back to the page: what is on screen now has been seen.

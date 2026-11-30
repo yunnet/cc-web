@@ -32,7 +32,7 @@
 | S17 | SES-01、SES-02 | 点 `#historyBtn` | Sessions 弹窗可见，会话行数 ≥ 2 |
 | S18 | UI-01、TERM-31 | 量工具栏图标按钮，并做命中测试 | `#explorerBtn`、`#branchBtn`、`#historyBtn`、`#hamburgerBtn`、`#layoutBtn` 都是 44×44，内部 svg 宽度 > 0；Start 面板显示时，按钮和标签的中心点仍命中它们自己 |
 | S19 | UI-04 | 调用 `handleMessage({type:'hook_event', tool_name:'ExitPlanMode', tool_input:{plan:'# P'}})` | 计划弹窗可见，内容里有「P」 |
-| S20 | MOB-03 | 窗口调到 390×844 | `.mode-switcher` 可见，内有 ESC、MODE、→ 三个按钮，各自宽度 ≥ 44 |
+| S20 | MOB-03 | 窗口调到 390×844 | `.mode-switcher` 可见，内有 ESC、MODE、→、↻ 四个按钮，各自宽度 ≥ 44 |
 | S21 | MOB-11 | 390 宽、标签 ≥ 3 个时 | `#tabOverflowBtn` 可见，只显示 2 个标签 |
 | S22 | MOB-12、SET-01 | 390 宽时 | `#hamburgerBtn` 位于标签栏最左侧（它的 left 小于第一个标签的 left） |
 | S23 | UI-02 | 调用 `applyTheme('light')` | `dataset.theme === 'light'`，终端 `options.theme.background` 从 `#0d1117` 变为 `#ffffff` |
@@ -89,3 +89,7 @@ S31–S38（空间侧边栏）于 2026-10-26 在一次性实例（32354，`CCW_D
 | S60 | TAB-26 | 临时实例上建一个任务，依次调 `setTabProcessState(id, 'hibernated' | 'stopped' | 'fresh' | null)`，每次截图任务行；再把 `--ui-scale` 调到 1.5 让任务进入完成态（`data-done`）截图 | 三枚新图标（月牙/电源/空心）与 ✓ 并排可见、颜色线宽与邻居一致；`null` 后回到普通圆点；ui-scale=1.5 下 ✓ 完整不裁切、框随缩放（18×18） |
 | S61 | START-19 | 后台任务起真 Claude 后，右键菜单点 Hibernate；随后刷新页面 | 终端出现灰色 `[Hibernated] stopped by you…`，任务行显月牙且 Claude 不复活；刷新后不自动拉起（仍是月牙），切走再切回打印 Resuming 并恢复 |
 | S62 | SET-19 | 设置 → State icons… 打开弹窗，给 hibernated 选预设字形 💤 并选一个颜色；刷新页面后再看；最后点 Restore defaults | 弹窗 10 行齐全（六行有字形输入）；改动后任务行月牙立即变 💤 且颜色生效，预览方块同步；刷新后仍是 💤（localStorage 持久）；Restore defaults 后回内置月牙，`#state-icons-custom` 元素被移除 |
+| S63 | MOB-26 | 390×844 下看 `#reloadBtn`；窗口调到 ≥1025px 再看；点它 | 手机尺寸：↻ 键可见、56px 圆键帽、命中测试命中自己、环色 `--warning`、与 ESC/MODE/→ 同组同款；桌面宽：`display === 'none'`（ESC 仍在）；点击后页面整页重载（URL 不变），重载后四个键仍在 |
+| S64 | SBAR-01、SBAR-02 | 临时实例建任务并起 Claude，看终端下方状态栏；改 Model 下拉选 Sonnet，再在终端手打 `/model opus` 等下轮快照 | 状态栏单行不溢出（`#sessionStatusbar` 高度 34–36px、`scrollWidth ≤ clientWidth`）；选 Sonnet 后终端出现 `/model sonnet` 且 toast 明示「同时保存为默认」；手打切换后下一轮快照把下拉回正到 Opus；右侧出现 `ctx …% · $…` |
+| S65 | SBAR-03 | 同实例任务等 Claude 提出权限请求（或对标签调 `setTabAwaiting(id, true)`），看状态栏；打开计划批准弹层再看 | `#statusbarModel/#statusbarEffort/#statusbarMode` 全部 `disabled === true` 且 title 提示「先答完屏幕上的提示」；弹层关掉/标记清除后恢复可用；运行中 Mode 下拉的 dontAsk 选项 `disabled === true` |
+| S66 | SBAR-04 | 活动任务上按 Shift+Tab 两次，看状态栏 Mode 下拉；再切到另一任务切回来 | 每按一次 Mode 下拉沿 default→acceptEdits→plan→auto 前进一格；切走切回后仍保持推进后的值（跟踪值在会话上，`session_updated`/PATCH 已落盘） |

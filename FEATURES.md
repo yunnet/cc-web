@@ -94,6 +94,16 @@ cc-web 里**每一项用户能感知到的功能**都登记在这里。规则：
 | TAB-24 | 侧边栏任务列表纵向滚动条为 4px 细条，颜色跟随主题 | 手工 | — |
 | TAB-25 | 浏览器禁用本地存储时，标签顺序、当前标签、最近目录、上次启动选项都不记住，但不报错 | 手工 | — |
 | TAB-26 | 任务行状态图标体系：状态框统一为字号大小（12px×ui-scale），工作中旋转球、完成 ✓（不再被左缘裁切，ui-scale 放大同样成立）、待批准琥珀共用一个框；新增进程层图标——休眠月牙（灰蓝）、已停止电源符（/exit、崩溃、停止共用）、未启动空心圆；状态切换不再引起行布局抖动；优先级 待批准>工作球>✓>月牙>电源>空心>未读；面包屑圆点同步镜像 | `state:hibernated` `state:stopped` `state:fresh` | `test/feature-guards.test.js` `test/tab-process-marks.test.js` |
+
+## 会话状态栏
+
+| ID | 功能 | 入口 | 守卫 |
+|---|---|---|---|
+| SBAR-01 | 终端下方一条会话状态栏（Claude Code 把这三样放在底部的习惯），绑定当前活动标签（与面包屑同语义，分屏时即焦点窗格的会话）：Model、Effort、Permission mode 三个下拉 + 右侧被动的 ctx% 与本次运行花费（与标签圆环同一份快照数据）；没有活动会话时整条隐藏；选项值与文案逐字同 Start 面板的三个下拉（`#claudeModelSelect` 等），≤480px 手机上一行紧凑、隐藏文字标签；Claude 没启动时下拉只改存储值，下次启动变成 `--model` / `--effort` / `--permission-mode` 旗标 | `file:src/public/session-statusbar.js` `ws-client:app.js:session_updated` `route:PATCH /api/sessions/:sessionId` | `test/session-statusbar.test.js` |
+| SBAR-02 | 运行中切换即生效，机制与 Claude Code 对齐（文档核实至 2.1.332）：Model 走 `/model <值>`（bracketed paste + 延迟 Enter；快照里 `prompt_cache.warm` 为真时补一个 Enter 应对热切换确认框）、Effort 走 `/effort <级别>`、Mode 按 Shift+Tab 循环（default → acceptEdits → plan → [bypass] → [auto]）从当前跟踪值算步距发 ESC[Z。副作用经用户确认（2026-11-30「接受原生行为」）：`/model <值>` 同时写入全局默认模型、`/effort <级别>` 按模型保存默认，toast 明示；`max` effort 与 `dontAsk` 模式只在未运行时可选（Claude 不给运行中改它们）；所选值 PATCH 到会话，重启后照旧，其它设备经 `session_updated` 跟随 | `file:src/public/session-statusbar.js` `ws-client:app.js:session_updated` `route:PATCH /api/sessions/:sessionId` | `test/session-statusbar.test.js` `test/session-rename.test.js` |
+| SBAR-03 | 守卫：权限等待（标签 待批准）或计划批准弹层打开时，三个控件全部禁用并提示——此时终端是菜单，任何击键（slash 命令或 Shift+Tab）都会喂给那个菜单，盲发 Shift+Tab 等于批准计划；运行中 dontAsk 置灰（永不进循环）；bypass 选项只在该会话以跳过权限启动时出现；快捷键与手机 FAB 的 MODE 按钮也走这条守卫路径（原先的盲发 `ESC[Z` 收编进状态栏的跟踪+守卫） | `file:src/public/session-statusbar.js` | `test/session-statusbar.test.js` |
+| SBAR-04 | 当前值同步：model/effort 跟随 Claude 自己的 statusLine 快照回读（`model.id` / `effort.level`，在终端里手打 `/model` 也一样回正，opusplan 或未知新模型显示原名而不误选）；mode 快照里没有（只是刷新触发器），由本端跟踪——会话存储值起底，本页转发的每个 Shift+Tab（键盘与 FAB）推一位并写回会话；手机 FAB 的 MODE 按钮不再盲发，改走同一跟踪路径 | `file:src/public/session-statusbar.js` `ws-client:app.js:session_updated` | `test/session-statusbar.test.js` |
+
 ## 空间与任务（侧边栏）
 
 | ID | 功能 | 入口 | 守卫 |

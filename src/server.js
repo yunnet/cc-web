@@ -1255,7 +1255,12 @@ class ClaudeCodeWebServer {
         active: session.active,
         workingDir: session.workingDir,
         connectedClients: session.connections.size,
-        lastActivity: session.lastActivity
+        lastActivity: session.lastActivity,
+        // The statusbar's stored launch options, so any client can read back
+        // what a PATCH (its own or another device's) left on the session.
+        model: session.model || null,
+        effort: session.effort || null,
+        permissionMode: session.permissionMode || 'default'
       });
     });
 
@@ -1271,6 +1276,18 @@ class ClaudeCodeWebServer {
       }
       const body = req.body || {};
 
+      // The session statusbar's three dropdowns PATCH their choice here — both
+      // while Claude runs (the /model, /effort or Shift+Tab keystrokes went to
+      // the PTY already; this records what they did so a restart repeats it)
+      // and while it is stopped (the next start passes them as launch flags).
+      // '' means "back to Claude's default" and stores null, matching the
+      // launch options, where an absent key sends no flag at all. 'bypass' is
+      // deliberately off the whitelist: it only ever comes from launching with
+      // --dangerously-skip-permissions, never from a dropdown.
+      const LAUNCH_OPTION_KEYS = ['model', 'effort', 'permissionMode'];
+      const touchesLaunchOptions = LAUNCH_OPTION_KEYS.some((k) => body[k] !== undefined);
+      let optionsChanged = false;
+
       // The sidebar's 移动到空间… sends { spaceId }; null means 未分组.
       if (body.spaceId !== undefined) {
         if (body.spaceId === null || body.spaceId === '') {
@@ -1285,7 +1302,7 @@ class ClaudeCodeWebServer {
       }
 
       if (body.name === undefined) {
-        if (body.spaceId === undefined) {
+        if (body.spaceId === undefined && !touchesLaunchOptions) {
           return res.status(400).json({ error: 'nothing to update' });
         }
       } else {
@@ -1306,8 +1323,49 @@ class ClaudeCodeWebServer {
         session.name = name;
       }
 
+      // Model / effort / permission mode: whitelisted exactly like launchArgs
+      // (the same values `claude --model` / `--effort` / `--permission-mode`
+      // take), so a stored choice is always a flag the bridge will accept on
+      // the next start. permissionMode also drives the hand-off picker's
+      // "· mode" label, and startClaude overwrites it on every start — a
+      // stopped-session choice made here simply becomes that value early.
+      const LAUNCH_WHITELISTS = { model: ClaudeBridge.MODELS, effort: ClaudeBridge.EFFORTS, permissionMode: ClaudeBridge.PERMISSION_MODES };
+      for (const key of LAUNCH_OPTION_KEYS) {
+        if (body[key] === undefined) continue;
+        if (body[key] !== null && typeof body[key] !== 'string') {
+          return res.status(400).json({ error: `${key} must be a string or null` });
+        }
+        const value = body[key] === '' ? null : body[key];
+        if (value !== null && !LAUNCH_WHITELISTS[key].includes(value)) {
+          return res.status(400).json({ error: `${key} must be one of: ${LAUNCH_WHITELISTS[key].join(', ')} (or null/'')` });
+        }
+        if (session[key] !== value) {
+          session[key] = value;
+          optionsChanged = true;
+        }
+      }
+
       this.saveSessionsToDisk();
-      res.json({ success: true, id: session.id, name: session.name, spaceId: session.spaceId || null });
+      // Other devices' statusbars follow without a reload — the same "changed
+      // only" rule as the statusline broadcasts keeps idle PATCHes quiet.
+      if (optionsChanged) {
+        this.broadcastToSession(req.params.sessionId, {
+          type: 'session_updated',
+          sessionId: req.params.sessionId,
+          model: session.model || null,
+          effort: session.effort || null,
+          permissionMode: session.permissionMode || 'default'
+        });
+      }
+      res.json({
+        success: true,
+        id: session.id,
+        name: session.name,
+        spaceId: session.spaceId || null,
+        model: session.model || null,
+        effort: session.effort || null,
+        permissionMode: session.permissionMode || 'default'
+      });
     });
 
     // Delete a Claude session
@@ -2307,7 +2365,13 @@ class ClaudeCodeWebServer {
       // since this message is sent on every reconnect. See replaySlice.
       outputBuffer: this.replaySlice(session.outputBuffer, session.ownerId),
       // The context ring's last value, so a tab opened now shows it at once.
-      liveUsage: session.liveUsage || null
+      liveUsage: session.liveUsage || null,
+      // The statusbar's starting values: the stored launch options (a choice
+      // made while stopped) and Claude's permission mode. model/effort switch
+      // to the snapshot's own values on the first ccweb_statusline broadcast.
+      model: session.model || null,
+      effort: session.effort || null,
+      permissionMode: session.permissionMode || 'default'
     });
 
     // No forced repaint here. v4.6.3 used to nudge the pty down a row and back
@@ -2842,6 +2906,15 @@ class ClaudeCodeWebServer {
       linesAdded: num(cost.total_lines_added),
       linesRemoved: num(cost.total_lines_removed),
       model: (event.model && typeof event.model.display_name === 'string') ? event.model.display_name.slice(0, 60) : null,
+      // Session statusbar sync: Claude's own idea of the model and effort, so a
+      // switch typed into the terminal (/model, /effort) comes back to every
+      // browser. model.id ("claude-opus-5-5") maps to a launch alias more
+      // reliably than display_name ("Opus 5.5"); effort is whitelisted against
+      // the same list --effort takes (claude-bridge). prompt_cache.warm
+      // (documented 2.1.251+) predicts the /model warm-cache confirm dialog.
+      modelId: (event.model && typeof event.model.id === 'string') ? event.model.id.slice(0, 100) : null,
+      effort: (event.effort && ClaudeBridge.EFFORTS.includes(event.effort.level)) ? event.effort.level : null,
+      promptCacheWarm: (event.prompt_cache && typeof event.prompt_cache.warm === 'boolean') ? event.prompt_cache.warm : null,
       fiveHourPct: num(limits.five_hour && limits.five_hour.used_percentage),
       sevenDayPct: num(limits.seven_day && limits.seven_day.used_percentage),
       at: Date.now()
